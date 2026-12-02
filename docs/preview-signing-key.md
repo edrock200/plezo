@@ -45,4 +45,4 @@ The APK build prefers these secrets over the cache, so the next preview is signe
 an update. Check that release's notes: there must be no "uninstall first" warning. After that the cache no longer
 matters, and the downloaded artifact can be deleted.
 
-Last export run: 2026-11-21 (triggered from the Claude session).
+Last export run: 2026-12-02 (triggered from the Claude session after PREVIEW_KEYSTORE_PASSPHRASE was set).
