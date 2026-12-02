@@ -4,6 +4,17 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: jumping far ahead in a remuxed or converted stream:** when Silo builds a stream as you watch (a copy of the file, or a conversion that is still running), seeking past what it has made so far used to stall or snap back. Plezilo now asks Silo to restart that stream at the spot you picked, within the same playback session, and plays on from there. A server that can't do that gets a fresh start at that spot instead. *(please test with your server)*
+- **Silo downloads wait for a free slot:** Silo lets an account download only a few files at once (3 unless the server says otherwise). A download that hits that limit no longer fails after a few tries: it stays in the queue saying *Waiting for a free download slot* and starts as soon as a slot frees up.
+- **Silo: downloading subtitles no longer touches Continue Watching:** to fetch a download's subtitle files, Plezilo briefly opens a playback session on the server. It now opens and closes it at the point where you stopped watching, so the title no longer jumps to the front of Continue Watching.
+- **Silo: downloaded and AI subtitles are recognised more reliably:** Plezilo now reads the subtitle id Silo documents for them, so they keep their place in the subtitle list on every server version.
+- **Tofa: your sign-in only goes to addresses that prove they are your server:** Plezilo sends your Tofa sign-in only to the address you typed and to Tofa's relay. Any other address listed for your server must first say it is that server. Internet addresses must use a secure connection (https). Plain http is used only for addresses on your own home network.
+- **Tofa: where you stopped is no longer lost when closing the player:** if the server didn't answer when you closed the player, the position is tried again a couple of times. If it still doesn't get through, Plezilo keeps it and sends it later.
+
+## silo-preview-2.76.0
+
+Released November 27, 2026. Android and Windows.
+
 - **IPTV: the guide from your Xtream login, sooner and more reliably:** you don't need to enter a guide address for an Xtream login. Plezilo now reads the guide right after the channels, before movies and series, so a big catalogue no longer holds it up, and a problem with one no longer stops the other. Big guides get more time to start and only fail if the download stalls. If your provider's guide can't be read, is empty, or leaves channels out, Plezilo reads each channel's guide from the provider instead, for the channels on screen (in the guide, the channel list, the mini guide and the info banner). The source's settings now say where the guide comes from, how many programmes it has and when it was updated, and whether Plezilo is reading each channel's guide instead. *Refresh guide* reads only the guide again. *(please test with your provider)*
 
 ## silo-preview-2.75.0

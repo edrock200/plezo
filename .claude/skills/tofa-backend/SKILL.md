@@ -65,8 +65,14 @@ sign-in and remote access. Plezilo talks to it as `MediaBackend.tofa`, its fifth
 - After `server-session`, `TofaAuthService.resolveServerAddress` races `GET {cloud}/servers/{id}/connection-info`
   candidates (custom access URLs are extra `wan-direct` entries), then `connect_url`, then the relay. The client keeps
   racing at runtime.
-- The relay answers `auth/status` with **401 without a bearer**. Both probes ask again with the server token on
-  401/403. Only addresses the cloud listed, or the user typed, get it.
+- The relay answers `auth/status` with **401 without a bearer**. Both probes go through `probeTofaAddress`
+  (`tofa_endpoints.dart`, 2.77.0): the bearer goes **without proof only to the typed address and the relay**
+  (`tofaBearerWithoutProof`), which may be asked again with it after 401/403 and may answer without a
+  `server_id`. A cloud-listed direct address (`lan-direct`, `wan-direct`, the server list's `connect_url`) must
+  name this server's `server_id` in the **unauthenticated** `auth/status` (no id is no proof) and is never sent the
+  bearer on a refusal. Scheme rules (`tofaAddressAllowed`, applied when `connection-info` is read): the relay and
+  `wan-direct` only over `https`; `lan-direct` over `https`, or `http` only to a private-range IP literal (10/8,
+  172.16/12, 192.168/16, link-local, loopback, IPv6 ULA/link-local); the typed address as entered.
 
 ### Profiles
 
@@ -180,6 +186,9 @@ Omitting `resume_ticks` lets the server resolve the resume point and return it.
 - Progress: `POST /stream/s/{session_id}/progress?st=` with `ProgressReport {position_ticks, is_paused, ended}`,
   answered 204. **410 means the session is gone**: stop reporting. Don't restart it silently.
 - Stopped: `POST /stream/s/{session_id}/stopped?st=`. It is idempotent; send it on every close.
+- The close's final progress (`_sendFinalProgress`, 2.77.0) is tried again after an error or a 5xx/408/429
+  (`finalProgressRetryDelays`, 0.5 s then 2 s); `/stopped` goes out either way, then a final failure is thrown so
+  the playback tracker's stop-failed path queues the position offline (replayed later as `PUT …/progress`).
 - End: `DELETE /stream/s/{session_id}`.
 - Switch tracks: `POST …/audio`, `POST …/subtitle-selection`, `POST …/quality`, `POST …/seek`. Read each body
   in the spec before use.
