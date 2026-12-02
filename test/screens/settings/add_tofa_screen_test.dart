@@ -197,7 +197,8 @@ void main() {
             'name': 'Home server',
             'online': true,
             'role': 'owner',
-            'connect_url': tofaBase,
+            // A server's WAN-direct address is https (an http one is never used).
+            'connect_url': 'https://srv-1.direct.tofa.example:33333',
             'connection_type': 'direct',
             'libraries': <String>[],
             'library_ids': <String>[],

@@ -6,8 +6,10 @@ part of 'tofa_client.dart';
 /// each after its `stagger_ms`, the first that answers winning. When the
 /// current address stops answering the race runs again.
 ///
-/// Probe: `GET /api/v1/auth/status` (no credentials), which must name this
-/// server's id when it names one. Through the relay the same API answers at
+/// Probe: `GET /api/v1/auth/status` without credentials ([probeTofaAddress]):
+/// a cloud-listed direct address must name this server's id before the bearer
+/// ever goes to it; only the typed address and the relay may get the bearer
+/// after a refusal. Through the relay the same API answers at
 /// `{cloud}/servers/{id}/relay/api/v1/...`; the bearer goes as usual, and
 /// stream URLs carry their `st`.
 extension _TofaConnect on TofaClient {
@@ -60,28 +62,18 @@ extension _TofaConnect on TofaClient {
     ];
   }
 
-  /// Asked without credentials first; a refusal is asked again with the
-  /// bearer (unverified: the relay may want it on every route). Candidates
-  /// are the typed address or ones Tofa's cloud listed for this server.
-  Future<bool> _probe(TofaEndpointCandidate candidate) async {
-    for (final bearer in const [false, true]) {
-      try {
-        final response = await _api.getAbsolute(
-          '${candidate.url}/api/v1/auth/status',
-          bearer: bearer,
-          timeout: _probeTimeout,
-        );
-        if (response.statusCode == 200 && response.data is Map) {
-          final id = (response.data as Map)['server_id'];
-          return id == null || id == connection.serverId;
-        }
-        if (response.statusCode != 401 && response.statusCode != 403) return false;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
-  }
+  /// [probeTofaAddress]: the bearer goes without proof only to the typed
+  /// address and the relay; a cloud-listed direct address must first name
+  /// this server in an unauthenticated `auth/status`.
+  Future<bool> _probe(TofaEndpointCandidate candidate) => probeTofaAddress(
+    kind: candidate.kind,
+    url: candidate.url,
+    serverId: connection.serverId,
+    get: (url, {required bearer}) async {
+      final response = await _api.getAbsolute(url, bearer: bearer, timeout: _probeTimeout);
+      return (status: response.statusCode, data: response.data);
+    },
+  );
 
   /// Run the race once (one race in flight); keeps the current address when
   /// nothing answers.

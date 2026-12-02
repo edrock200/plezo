@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:http/http.dart' as http;
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/media/library_query.dart';
@@ -650,6 +651,42 @@ void main() {
       expect(jsonDecode(fake.to('POST', '/api/v1/stream/s/sid-1/progress').single.body)['ended'], isTrue);
       expect(fake.to('POST', '/api/v1/stream/s/sid-1/stopped').single.url.queryParameters['st'], 'sess-tok');
       expect(c.isSessionLive('sid-1'), isFalse);
+    });
+
+    test('a failed final position is tried again, then the stop fails so the position is queued', () async {
+      final saved = TofaClient.finalProgressRetryDelays;
+      TofaClient.finalProgressRetryDelays = const [Duration.zero, Duration.zero];
+      addTearDown(() => TofaClient.finalProgressRetryDelays = saved);
+      final (c, _) = await start();
+      var answers = [503, 502, 204];
+      fake.on('POST', '/api/v1/stream/s/sid-1/progress', (_) => http.Response('', answers.removeAt(0)));
+      fake.on('POST', '/api/v1/stream/s/sid-1/stopped', (_) => http.Response('', 204));
+      await c.reportPlaybackStopped(
+        itemId: 'm-1',
+        position: const Duration(seconds: 40),
+        duration: const Duration(minutes: 100),
+        playSessionId: 'sid-1',
+      );
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/progress'), hasLength(3), reason: 'landed on the third try');
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/stopped'), hasLength(1));
+
+      // Every attempt fails: the stream is still released, and the stop throws
+      // so the caller queues the position.
+      final (c2, _) = await start();
+      answers = [503, 503, 503];
+      fake.requests.clear();
+      await expectLater(
+        c2.reportPlaybackStopped(
+          itemId: 'm-1',
+          position: const Duration(seconds: 50),
+          duration: const Duration(minutes: 100),
+          playSessionId: 'sid-1',
+        ),
+        throwsA(isA<MediaServerHttpException>().having((e) => e.statusCode, 'status', 503)),
+      );
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/progress'), hasLength(3));
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/stopped'), hasLength(1));
+      expect(c2.isSessionLive('sid-1'), isFalse);
     });
 
     test('a stop sent after a 410 still releases the session', () async {

@@ -1819,13 +1819,14 @@ class TofaClient
 
   /// One progress post. A 410 means the server ended the session: nothing
   /// more is sent for it, and it is not restarted behind the viewer's back.
-  Future<void> _sendProgress(
+  /// Answers the status (null when nothing was sent: the session is over).
+  Future<int?> _sendProgress(
     _TofaStreamSession session,
     Duration position, {
     bool paused = false,
     bool ended = false,
   }) async {
-    if (session.gone || session.stopped) return;
+    if (session.gone || session.stopped) return null;
     session.lastPosition = position;
     final response = await _api.request(
       'POST',
@@ -1841,13 +1842,50 @@ class TofaClient
     if (response.statusCode == 410) {
       session.gone = true;
       appLogger.i('[tofa] stream session ended on the server (410); progress reports stop');
-      return;
+      return 410;
     }
     if (response.statusCode >= 400) {
       appLogger.d(
         '[tofa] progress report answered ${response.statusCode} error=${tofaErrorCode(response.data) ?? '-'}',
       );
     }
+    return response.statusCode;
+  }
+
+  /// Pauses between the final progress report's attempts (shortened in
+  /// tests).
+  @visibleForTesting
+  static List<Duration> finalProgressRetryDelays = const [Duration(milliseconds: 500), Duration(seconds: 2)];
+
+  /// The final position, tried again after a failure (an error or a 5xx /
+  /// 408 / 429 answer) like Silo's stop. Throws when it never landed, so the
+  /// caller's stop-failed path queues the position for later.
+  Future<void> _sendFinalProgress(_TofaStreamSession session, Duration position, {required bool ended}) async {
+    Object? lastError;
+    int? lastStatus;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final status = await _sendProgress(session, position, ended: ended);
+        if (status == null || status < 400 || status == 410) return;
+        lastStatus = status;
+        lastError = null;
+        final retryable = status >= 500 || status == 408 || status == 429;
+        if (!retryable) break;
+      } catch (e) {
+        lastError = e;
+        lastStatus = null;
+      }
+      if (attempt >= finalProgressRetryDelays.length) break;
+      appLogger.d('[tofa] final progress not delivered (attempt ${attempt + 1}); trying again');
+      await Future<void>.delayed(finalProgressRetryDelays[attempt]);
+    }
+    appLogger.w('[tofa] final progress not delivered${lastStatus == null ? '' : ' status=$lastStatus'}');
+    if (lastError is MediaServerException) throw lastError;
+    throw MediaServerHttpException(
+      type: lastStatus == null ? MediaServerHttpErrorType.connectionError : MediaServerHttpErrorType.unknown,
+      statusCode: lastStatus,
+      message: 'final progress not delivered',
+    );
   }
 
   /// Whether a session is still reported to (the server has not ended it).
@@ -1960,34 +1998,46 @@ class TofaClient
   /// whichever file it reads).
   Future<void> _endSession(_TofaStreamSession session, Duration position, Duration? duration) async {
     final ended = _sessionEnded(session, position, duration);
+    Object? failure;
     try {
-      await _sendProgress(session, position, ended: ended);
+      await _sendFinalProgress(session, position, ended: ended);
       if (ended && session.setFileIds.isNotEmpty) {
-        await _api.send(
-          'POST',
-          '/api/v1/media/watched/batch',
-          body: {
-            'items': [
-              for (final file in session.setFileIds) {'media_file_id': file, 'watched': true},
-            ],
-          },
-        );
-        appLogger.d('[tofa] multi-part set finished; ${session.setFileIds.length} files marked watched');
+        try {
+          await _api.send(
+            'POST',
+            '/api/v1/media/watched/batch',
+            body: {
+              'items': [
+                for (final file in session.setFileIds) {'media_file_id': file, 'watched': true},
+              ],
+            },
+          );
+          appLogger.d('[tofa] multi-part set finished; ${session.setFileIds.length} files marked watched');
+        } catch (e) {
+          appLogger.d('[tofa] multi-part watched marks failed', error: e.runtimeType);
+        }
       }
     } catch (e) {
-      appLogger.d('[tofa] final progress failed', error: e.runtimeType);
+      // Reported after the stream is released: the stop-failed path keeps
+      // the position for a later attempt.
+      failure = e;
     } finally {
       session.stopped = true;
       _sessions.remove(session.sessionId);
       _details.remove(TofaMappers.mediaIdOf(session.itemId));
-      final response = await _api.request(
-        'POST',
-        '/api/v1/stream/s/${_seg(session.sessionId)}/stopped',
-        query: {'st': session.token},
-        auth: false,
-      );
-      appLogger.d('[tofa] stream stopped answered ${response.statusCode}');
+      try {
+        final response = await _api.request(
+          'POST',
+          '/api/v1/stream/s/${_seg(session.sessionId)}/stopped',
+          query: {'st': session.token},
+          auth: false,
+        );
+        appLogger.d('[tofa] stream stopped answered ${response.statusCode}');
+      } catch (e) {
+        appLogger.d('[tofa] stream stopped not delivered', error: e.runtimeType);
+      }
     }
+    if (failure != null) throw failure;
   }
 
   /// Registers the download and answers its URL (see

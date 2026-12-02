@@ -446,7 +446,7 @@ class TofaAuthService {
     }
     final candidates = signInCandidates(cloudUrl, server, info);
     appLogger.i('[tofa] sign-in address race: ${candidates.map((c) => c.kind.name).join(',')}');
-    final winner = await raceTofaEndpoints(candidates, (c) => probeAddress(c.url, server.id, tokens));
+    final winner = await raceTofaEndpoints(candidates, (c) => probeAddress(c.url, server.id, tokens, kind: c.kind));
     if (winner == null) {
       appLogger.w('[tofa] no address of the picked server answered');
       return null;
@@ -476,7 +476,7 @@ class TofaAuthService {
     final direct = server.connectUrl;
     return [
       ...cloud,
-      if (direct != null)
+      if (direct != null && tofaAddressAllowed(TofaEndpointKind.wanDirect, canonicalizeBaseUrl(direct)))
         TofaEndpointCandidate(
           url: canonicalizeBaseUrl(direct),
           kind: TofaEndpointKind.wanDirect,
@@ -491,31 +491,29 @@ class TofaAuthService {
     ];
   }
 
-  /// Whether the Tofa server [serverId] answers at [baseUrl]
-  /// (`GET /api/v1/auth/status`). Asked without credentials first; when that
-  /// is refused (unverified: the relay may want the bearer on every route),
-  /// asked again with the server token, which only goes to addresses Tofa's
-  /// cloud listed for this server.
+  /// Whether the Tofa server [serverId] answers at [baseUrl] as a [kind]
+  /// address ([probeTofaAddress]): every address here comes from the cloud,
+  /// so a direct one must name [serverId] in an unauthenticated
+  /// `auth/status`; only the relay may be asked again with the token.
   @visibleForTesting
-  Future<bool> probeAddress(String baseUrl, String serverId, TofaTokens tokens) async {
-    for (final withBearer in const [false, true]) {
-      try {
-        final response = await _http.get(
-          '$baseUrl/api/v1/auth/status',
-          headers: withBearer ? {'Authorization': 'Bearer ${tokens.accessToken}'} : const {},
-          timeout: const Duration(seconds: 6),
-        );
-        if (response.statusCode == 200 && response.data is Map) {
-          final id = (response.data as Map)['server_id'];
-          return id == null || id == serverId;
-        }
-        if (response.statusCode != 401 && response.statusCode != 403) return false;
-      } catch (_) {
-        return false;
-      }
-    }
-    return false;
-  }
+  Future<bool> probeAddress(
+    String baseUrl,
+    String serverId,
+    TofaTokens tokens, {
+    TofaEndpointKind kind = TofaEndpointKind.wanDirect,
+  }) => probeTofaAddress(
+    kind: kind,
+    url: baseUrl,
+    serverId: serverId,
+    get: (url, {required bearer}) async {
+      final response = await _http.get(
+        url,
+        headers: bearer ? {'Authorization': 'Bearer ${tokens.accessToken}'} : const {},
+        timeout: const Duration(seconds: 6),
+      );
+      return (status: response.statusCode, data: response.data);
+    },
+  );
 
   Map<String, String> _bearer(TofaTokens tokens) => {
     ..._headers.toHeaders(),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show InternetAddress, InternetAddressType;
 
 /// Tofa's cloud service.
 const tofaCloudUrl = 'https://api.tofa.tv';
@@ -57,7 +58,7 @@ class TofaConnectionInfo {
       for (final c in raw.whereType<Map>()) {
         final kind = TofaEndpointKind.fromWire(c['type']);
         final url = c['url'];
-        if (kind == null || url is! String || !url.startsWith('https://') && !url.startsWith('http://')) continue;
+        if (kind == null || url is! String || !tofaAddressAllowed(kind, url)) continue;
         if (c['available'] == false) continue;
         final stagger = c['stagger_ms'];
         candidates.add(
@@ -75,6 +76,79 @@ class TofaConnectionInfo {
       bandwidthLimit: data['bandwidth_limit'] is int ? data['bandwidth_limit'] as int : null,
     );
   }
+}
+
+/// Whether [url] may be used as a [kind] address: the typed one as entered;
+/// the relay and a wan-direct (internet) address only over `https`; a
+/// lan-direct one over `https`, or plain `http` only to a private-range IP
+/// (10/8, 172.16/12, 192.168/16, link-local, loopback, IPv6 ULA/link-local).
+bool tofaAddressAllowed(TofaEndpointKind kind, String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return false;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'https' && scheme != 'http') return false;
+  return switch (kind) {
+    TofaEndpointKind.typed => true,
+    TofaEndpointKind.relay || TofaEndpointKind.wanDirect => scheme == 'https',
+    TofaEndpointKind.lanDirect => scheme == 'https' || isPrivateNetworkHost(uri.host),
+  };
+}
+
+/// Whether [host] is an IP literal of a private network (not a name: a name
+/// can resolve anywhere).
+bool isPrivateNetworkHost(String host) {
+  final bare = host.startsWith('[') && host.endsWith(']') ? host.substring(1, host.length - 1) : host;
+  final address = InternetAddress.tryParse(bare);
+  if (address == null) return false;
+  final b = address.rawAddress;
+  if (address.type == InternetAddressType.IPv4) {
+    return b[0] == 10 ||
+        b[0] == 127 ||
+        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+        (b[0] == 192 && b[1] == 168) ||
+        (b[0] == 169 && b[1] == 254);
+  }
+  if (address.isLoopback) return true;
+  return (b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80);
+}
+
+/// Whether the bearer may go to a [kind] address before it has named this
+/// server: only the address the person typed and Tofa's relay. A direct
+/// address from the cloud's list must first name this server's `server_id`
+/// in an unauthenticated `auth/status`.
+bool tofaBearerWithoutProof(TofaEndpointKind kind) => kind == TofaEndpointKind.typed || kind == TofaEndpointKind.relay;
+
+/// Probe [url] as a [kind] address of the server [serverId] with
+/// `GET /api/v1/auth/status` ([get] answers status and body; `bearer` says
+/// whether to send the account token). Unauthenticated first; the bearer only
+/// follows a refusal at an address that may have it without proof
+/// ([tofaBearerWithoutProof]). An address that may not must name
+/// [serverId]; the others may also answer without a server id.
+Future<bool> probeTofaAddress({
+  required TofaEndpointKind kind,
+  required String url,
+  required String serverId,
+  required Future<({int status, Object? data})> Function(String statusUrl, {required bool bearer}) get,
+}) async {
+  if (!tofaAddressAllowed(kind, url)) return false;
+  final trusted = tofaBearerWithoutProof(kind);
+  bool names(Object? data) {
+    if (data is! Map) return false;
+    final id = data['server_id'];
+    if (id == null) return trusted;
+    return serverId.isNotEmpty && id == serverId;
+  }
+
+  for (final bearer in trusted ? const [false, true] : const [false]) {
+    try {
+      final answer = await get('$url/api/v1/auth/status', bearer: bearer);
+      if (answer.status == 200) return names(answer.data);
+      if (answer.status != 401 && answer.status != 403) return false;
+    } catch (_) {
+      return false;
+    }
+  }
+  return false;
 }
 
 /// The relay base of a server: `{cloud}/servers/{id}/relay`, to which the
