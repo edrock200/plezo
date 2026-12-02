@@ -2578,6 +2578,102 @@ void main() {
       expect(await fixture.db.select(fixture.db.downloadQueue).get(), isEmpty);
     });
 
+    test('Silo 429 waits for a free download slot: queued, no retry spent, Retry-After honoured', () async {
+      final fixture = await _createSupplementaryFixture();
+      final globalKey = fixture.metadata.globalKey;
+      await fixture.db.insertDownload(
+        serverId: ServerId('srv'),
+        ratingKey: fixture.metadata.id,
+        globalKey: globalKey,
+        type: 'movie',
+        status: DownloadStatus.downloading.index,
+      );
+      await fixture.db.updateBgTaskId(globalKey, 'current-task');
+      await fixture.db.addToQueue(mediaGlobalKey: globalKey);
+      final client = _SupplementaryClient(
+        metadata: fixture.metadata,
+        resolution: () => const DownloadResolution(videoUrl: 'https://example.test/video'),
+        backend: MediaBackend.silo,
+      );
+      final manager = DownloadManagerService(
+        database: fixture.db,
+        storageService: fixture.storage,
+        clientResolver: (serverId, {clientScopeId}) => client,
+        downloadsSupportedOverride: false,
+        autoRetryDelay: Duration.zero,
+        queueProcessorOverride: (_) async {},
+      );
+      addTearDown(manager.dispose);
+      final progress = <DownloadProgress>[];
+      final sub = manager.progressStream.listen(progress.add);
+      addTearDown(sub.cancel);
+
+      await manager.debugHandleTaskStatus(
+        TaskStatusUpdate(
+          _downloadTask('current-task', globalKey),
+          TaskStatus.failed,
+          TaskHttpException('Too many concurrent downloads', 429),
+          null,
+          const {'retry-after': '1'},
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final row = await fixture.db.getDownloadedMedia(globalKey);
+      expect(row?.status, DownloadStatus.queued.index, reason: 'waiting, not failed');
+      expect(row?.retryCount ?? 0, 0, reason: 'no retry spent');
+      expect(await fixture.db.select(fixture.db.downloadQueue).get(), hasLength(1));
+      expect(progress.last.errorMessage, t.downloads.waitingForSlot);
+      expect(manager.debugKeysWaiting, contains(globalKey), reason: 'held back from the queue meanwhile');
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
+      expect(manager.debugKeysWaiting, isEmpty, reason: 'free to try again after the Retry-After');
+    });
+
+    test('a 429 from another server type keeps the usual retries', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      const globalKey = 'srv:item-1';
+      await db.insertDownload(
+        serverId: ServerId('srv'),
+        ratingKey: 'item-1',
+        globalKey: globalKey,
+        type: 'movie',
+        status: DownloadStatus.downloading.index,
+      );
+      await db.updateBgTaskId(globalKey, 'current-task');
+      final manager = DownloadManagerService(
+        database: db,
+        storageService: DownloadStorageService.instance,
+        clientResolver: (serverId, {clientScopeId}) => null,
+        downloadsSupportedOverride: false,
+      );
+      addTearDown(manager.dispose);
+      await manager.debugHandleTaskStatus(
+        TaskStatusUpdate(_downloadTask('current-task', globalKey), TaskStatus.failed, TaskHttpException('', 429)),
+      );
+      expect((await db.getDownloadedMedia(globalKey))?.errorMessage, t.downloads.errorHttpStatus(status: 429));
+    });
+
+    test('slot waits back off from 30 s to 5 min, or follow Retry-After', () {
+      expect(DownloadManagerService.downloadSlotWait(0), const Duration(seconds: 30));
+      expect(DownloadManagerService.downloadSlotWait(1), const Duration(seconds: 60));
+      expect(DownloadManagerService.downloadSlotWait(3), const Duration(seconds: 240));
+      expect(DownloadManagerService.downloadSlotWait(4), const Duration(minutes: 5));
+      expect(DownloadManagerService.downloadSlotWait(9), const Duration(minutes: 5));
+      expect(
+        DownloadManagerService.downloadSlotWait(5, retryAfter: const Duration(seconds: 12)),
+        const Duration(seconds: 12),
+      );
+      expect(DownloadManagerService.parseRetryAfter('45'), const Duration(seconds: 45));
+      final now = DateTime.utc(2026, 12, 2, 10);
+      expect(
+        DownloadManagerService.parseRetryAfter('Wed, 02 Dec 2026 10:02:00 GMT', now: now),
+        const Duration(minutes: 2),
+      );
+      expect(DownloadManagerService.parseRetryAfter('soon'), isNull);
+      expect(DownloadManagerService.parseRetryAfter(null), isNull);
+    });
+
     test('any other status shows the status, never the server body', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
@@ -4045,7 +4141,7 @@ class _SupplementaryFixture {
 }
 
 class _SupplementaryClient implements MediaServerClient {
-  _SupplementaryClient({required this.metadata, required this.resolution});
+  _SupplementaryClient({required this.metadata, required this.resolution, this.backend = MediaBackend.plex});
 
   final MediaItem metadata;
   final FutureOr<DownloadResolution> Function() resolution;
@@ -4058,7 +4154,7 @@ class _SupplementaryClient implements MediaServerClient {
   String? get serverName => 'Server';
 
   @override
-  MediaBackend get backend => MediaBackend.plex;
+  final MediaBackend backend;
 
   @override
   Future<MediaItem?> fetchItem(String id) async => id == metadata.id ? metadata : null;

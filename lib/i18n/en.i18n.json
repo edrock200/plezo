@@ -2294,7 +2294,8 @@
     "notificationPaused": "Download paused",
     "tofaPreparing": "The server is preparing this download…",
     "tofaQualityTitle": "Download quality",
-    "tofaSizeEstimate": "about ${size}"
+    "tofaSizeEstimate": "about ${size}",
+    "waitingForSlot": "Waiting for a free download slot"
   },
   "shaders": {
     "title": "Shaders",

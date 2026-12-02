@@ -5468,6 +5468,9 @@ class Translations$downloads$en {
 
 	/// en: 'about ${size}'
 	String tofaSizeEstimate({required Object size}) => 'about ${size}';
+
+	/// en: 'Waiting for a free download slot'
+	String get waitingForSlot => 'Waiting for a free download slot';
 }
 
 // Path: shaders
@@ -12481,6 +12484,7 @@ extension on Translations {
 			'downloads.tofaPreparing' => 'The server is preparing this download…',
 			'downloads.tofaQualityTitle' => 'Download quality',
 			'downloads.tofaSizeEstimate' => ({required Object size}) => 'about ${size}',
+			'downloads.waitingForSlot' => 'Waiting for a free download slot',
 			'shaders.title' => 'Shaders',
 			'shaders.noShaderDescription' => 'No video enhancement',
 			'shaders.nvscalerDescription' => 'NVIDIA image scaling for sharper video',
@@ -12944,9 +12948,9 @@ extension on Translations {
 			'addServer.siloPasswordChangedLead' => 'Your new password is saved, but signing you in didn\'t finish.',
 			'addServer.siloTryingAgain' => 'Trying again…',
 			'addServer.siloPasswordNotConfirmedTitle' => 'Password not confirmed',
-			'addServer.siloPasswordNotConfirmedLead' => 'Plezilo couldn\'t check whether your new password was saved. Try again in a moment.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloPasswordNotConfirmedLead' => 'Plezilo couldn\'t check whether your new password was saved. Try again in a moment.',
 			'addServer.siloCheckingPassword' => 'Checking…',
 			'addServer.siloPasswordErrorEnterTemporary' => 'Enter the temporary password.',
 			'addServer.siloPasswordErrorEnterNew' => 'Enter a new password.',

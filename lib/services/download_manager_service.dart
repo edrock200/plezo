@@ -239,6 +239,10 @@ class DownloadManagerService {
   /// converted copies), and when to ask again. The queue skips them until
   /// then; the row stays queued, so a restart simply asks again.
   final Map<String, DateTime> _serverPreparingUntil = {};
+
+  /// Silo answers 429 when the account already has its concurrent downloads
+  /// (3 by default): how many times each download waited for a slot in a row.
+  final Map<String, int> _slotWaits = {};
   final Duration _autoRetryDelay;
 
   // Circuit breaker: consecutive instant failures in _processQueue.
@@ -1703,6 +1707,7 @@ class DownloadManagerService {
     _progressDebounceTimers.remove(key)?.cancel();
     _autoRetryTimers.remove(key)?.cancel();
     _serverPreparingUntil.remove(key);
+    _slotWaits.remove(key);
     _storedPartBytes.remove(key);
   }
 
@@ -2210,6 +2215,11 @@ class DownloadManagerService {
     }
   }
 
+  /// Downloads held back for now (preparing on the server, or waiting for a
+  /// free download slot).
+  @visibleForTesting
+  Set<String> get debugKeysWaiting => _keysWaitingForServer();
+
   /// Queued downloads still waiting for their server to prepare the file.
   Set<String> _keysWaitingForServer() {
     final now = DateTime.now();
@@ -2243,6 +2253,74 @@ class DownloadManagerService {
     return true;
   }
 
+  /// The wait before the next try at a free download slot: the server's
+  /// `Retry-After` when it sent one (1 s to 15 min), else 30 s doubling with
+  /// each wait in a row, up to 5 min.
+  @visibleForTesting
+  static Duration downloadSlotWait(int waitsSoFar, {Duration? retryAfter}) {
+    if (retryAfter != null) {
+      if (retryAfter < const Duration(seconds: 1)) return const Duration(seconds: 1);
+      if (retryAfter > const Duration(minutes: 15)) return const Duration(minutes: 15);
+      return retryAfter;
+    }
+    final seconds = 30 * (1 << waitsSoFar.clamp(0, 4));
+    return Duration(seconds: seconds > 300 ? 300 : seconds);
+  }
+
+  /// `Retry-After` as seconds or an HTTP date; null when absent or unreadable.
+  @visibleForTesting
+  static Duration? parseRetryAfter(String? value, {DateTime? now}) {
+    final text = value?.trim();
+    if (text == null || text.isEmpty) return null;
+    final seconds = int.tryParse(text);
+    if (seconds != null) return seconds < 0 ? null : Duration(seconds: seconds);
+    try {
+      final at = HttpDate.parse(text);
+      final wait = at.difference(now ?? DateTime.now());
+      return wait.isNegative ? Duration.zero : wait;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Silo refused a download with 429: the account's concurrent downloads
+  /// are in use. Not a failure: the download stays queued, says it is waiting
+  /// for a free slot, spends no retry, and is tried again after
+  /// [downloadSlotWait].
+  Future<void> _waitForDownloadSlot(
+    String globalKey,
+    MediaServerClient client, {
+    Duration? retryAfter,
+    bool cleanup = false,
+  }) async {
+    if (await _isCancelledOrDeleted(globalKey)) {
+      await _database.removeFromQueue(globalKey);
+      _pendingDownloadContext.remove(globalKey);
+      return;
+    }
+    final waits = _slotWaits[globalKey] ?? 0;
+    final wait = downloadSlotWait(waits, retryAfter: retryAfter);
+    _slotWaits[globalKey] = waits + 1;
+    appLogger.i(
+      'Download $globalKey waits ${wait.inSeconds}s for a free download slot '
+      '(wait ${waits + 1}${retryAfter != null ? ', server asked' : ''})',
+    );
+    if (cleanup) await _cleanupStaleDownload(globalKey);
+    _pendingDownloadContext.remove(globalKey);
+    _serverPreparingUntil[globalKey] = DateTime.now().add(wait);
+    await _database.updateDownloadStatus(globalKey, DownloadStatus.queued.index);
+    if (await _queueItemFor(globalKey) == null) await _database.addToQueue(mediaGlobalKey: globalKey);
+    _emitProgress(globalKey, DownloadStatus.queued, 0, errorMessage: t.downloads.waitingForSlot);
+    _autoRetryTimers.remove(globalKey)?.cancel();
+    _autoRetryTimers[globalKey] = Timer(wait, () {
+      _autoRetryTimers.remove(globalKey);
+      _serverPreparingUntil.remove(globalKey);
+      if (!_disposed) unawaited(_processQueue(client));
+    });
+    // Another download may take the slot that frees first.
+    unawaited(_processQueue(client));
+  }
+
   /// Fail — or schedule an app-level retry of — a download whose next task
   /// could not be prepared. Returns true when the download had already gone
   /// inactive, so the failure does not count against the queue.
@@ -2251,6 +2329,10 @@ class DownloadManagerService {
       appLogger.d('Ignoring enqueue failure for inactive download $globalKey', error: e);
       await _database.removeFromQueue(globalKey);
       _pendingDownloadContext.remove(globalKey);
+      return true;
+    }
+    if (e is MediaServerHttpException && e.statusCode == 429 && client.backend == MediaBackend.silo) {
+      await _waitForDownloadSlot(globalKey, client);
       return true;
     }
     appLogger.e('Failed to prepare download for $globalKey', error: e, stackTrace: st);
@@ -2663,7 +2745,12 @@ class DownloadManagerService {
         case TaskStatus.complete:
           await _onDownloadComplete(globalKey, update.task);
         case TaskStatus.failed:
-          await _onDownloadFailed(globalKey, update.task.taskId, update.exception);
+          await _onDownloadFailed(
+            globalKey,
+            update.task.taskId,
+            update.exception,
+            responseHeaders: update.responseHeaders,
+          );
         case TaskStatus.notFound:
           await _onDownloadPermanentlyFailed(globalKey, update.task.taskId, t.downloads.errorFileNotFound);
         case TaskStatus.canceled:
@@ -2831,7 +2918,12 @@ class DownloadManagerService {
   /// never evidence about this device's storage or network: a server whose own
   /// disk is full answers "No space left on device", which says nothing about
   /// local space.
-  Future<void> _onDownloadFailed(String globalKey, String taskId, TaskException? exception) async {
+  Future<void> _onDownloadFailed(
+    String globalKey,
+    String taskId,
+    TaskException? exception, {
+    Map<String, String>? responseHeaders,
+  }) async {
     final existing = await _claimTerminalEvent(globalKey, taskId, event: 'failure');
     if (existing == null) return;
     final description = exception?.description;
@@ -2853,6 +2945,18 @@ class DownloadManagerService {
             : null,
       );
       return;
+    }
+    if (httpStatus == 429) {
+      final slotClient = await _getClientForDownloadKey(globalKey);
+      if (slotClient != null && slotClient.backend == MediaBackend.silo) {
+        await _waitForDownloadSlot(
+          globalKey,
+          slotClient,
+          retryAfter: parseRetryAfter(responseHeaders?['retry-after']),
+          cleanup: true,
+        );
+        return;
+      }
     }
     // A refusal of this account or connection does not clear on retry (#2510).
     if (httpStatus == 403) {
@@ -2973,6 +3077,7 @@ class DownloadManagerService {
   /// mark the download done.
   Future<void> _onDownloadComplete(String globalKey, Task task) async {
     _consecutiveQueueFailures = 0;
+    _slotWaits.remove(globalKey);
     // Prevent duplicate concurrent completions (e.g. trackTasks replaying events)
     if (_completingKeys.contains(globalKey)) {
       appLogger.d('Already processing completion for $globalKey, skipping');
