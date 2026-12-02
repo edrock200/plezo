@@ -925,6 +925,224 @@ void main() {
       expect(requests.single.url.queryParameters['file_id'], '43');
     });
 
+    group('seek re-anchor', () {
+      /// A fake Silo: a copy remux that cannot be sought anywhere, a replan
+      /// answer chosen per test, and every progress, stop and start body kept.
+      late List<Map<String, dynamic>> replanBodies;
+      late List<Map<String, dynamic>> startBodies;
+      late List<Map<String, dynamic>> progressBodies;
+      late List<String> stopped;
+
+      SiloClient fakeSilo({bool advertises = true, http.Response Function(Map<String, dynamic> body)? replan}) {
+        replanBodies = [];
+        startBodies = [];
+        progressBodies = [];
+        stopped = [];
+        var sessions = 0;
+        return client((request) async {
+          final path = Uri.decodeComponent(request.url.path);
+          if (path.endsWith('/watch/episode:e1')) {
+            return _json({
+              'content_id': 'episode:e1',
+              'versions': [
+                {'file_id': '42', 'duration_seconds': 2700},
+              ],
+            });
+          }
+          if (path.endsWith('/playback/capabilities')) {
+            return _json({
+              'state': 'available',
+              'installation_id': 'inst-1',
+              'protocol_versions': [3],
+              'features': ['sequenced_progress_v1', if (advertises) 'seek_reanchor_v1'],
+            });
+          }
+          if (path.endsWith('/playback/start')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            startBodies.add(body);
+            sessions++;
+            return _json({
+              'outcome': 'playable',
+              'session_id': 'sess-$sessions',
+              'playback_plan': {
+                'plan_id': 'plan-$sessions',
+                'plan_attempt_key': 'remux:hls',
+                'delivery': 'server_remux_hls',
+                'selected_tracks': {
+                  'audio': {'index': 0},
+                },
+                'stream': {'url': '/api/v2/stream/sess-$sessions/master.m3u8?st=a'},
+                'timeline': {
+                  'source_start_seconds': body['start_position'],
+                  'stream_origin_seconds': 296,
+                  'player_start_seconds': 4,
+                  'timeline_offset_seconds': 296,
+                  'can_seek_anywhere': false,
+                  'seek_restoration': 'reanchor',
+                },
+              },
+            }, 201);
+          }
+          if (path.endsWith('/replan')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            replanBodies.add(body);
+            return replan!(body);
+          }
+          if (path.endsWith('/progress')) {
+            progressBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return _json({'ok': true});
+          }
+          if (request.method == 'DELETE') {
+            stopped.add(path.split('/').last);
+            return _json({'ok': true});
+          }
+          return _json({}, 404);
+        });
+      }
+
+      http.Response reanchoredAt(Map<String, dynamic> body) => _json({
+        'outcome': 'playable',
+        'session_id': 'sess-1',
+        'playback_plan': {
+          'plan_id': 'plan-1b',
+          'plan_attempt_key': 'remux:hls',
+          'delivery': 'server_remux_hls',
+          'stream': {'url': '/api/v2/stream/sess-1/master.m3u8?st=b'},
+          'timeline': {
+            'source_start_seconds': body['position_seconds'],
+            'stream_origin_seconds': 1798,
+            'player_start_seconds': 2,
+            'timeline_offset_seconds': 1798,
+            'can_seek_anywhere': false,
+            'seek_restoration': 'reanchor',
+          },
+        },
+      });
+
+      final episode = MediaItem.silo(id: 'episode:e1', kind: MediaKind.episode, serverId: 'srv-1');
+
+      Future<PlaybackInitializationResult> open(SiloClient c, Duration at, {bool seekReanchor = false}) =>
+          c.getPlaybackInitialization(
+            PlaybackInitializationOptions(
+              metadata: episode,
+              selectedMediaIndex: 0,
+              startPosition: at,
+              seekReanchor: seekReanchor,
+            ),
+          );
+
+      test('the plan says the stream cannot be sought anywhere', () async {
+        final c = fakeSilo(replan: reanchoredAt);
+        final first = await open(c, const Duration(seconds: 300));
+        expect(first.mediaInfo!.canSeekAnywhere, isFalse);
+        expect(first.mediaInfo!.seekWindowEnd, isNull);
+        expect(first.mediaInfo!.timelineOffset, const Duration(seconds: 296));
+        expect(startBodies.single['client_features'], contains('seek_reanchor_v1'));
+      });
+
+      test('a seek past the produced stream re-anchors the held session there', () async {
+        final c = fakeSilo(replan: reanchoredAt);
+        await open(c, const Duration(seconds: 300));
+        await c.reportPlaybackProgress(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 310),
+          duration: const Duration(minutes: 45),
+          playSessionId: 'sess-1',
+        );
+        c.holdSessionForSeekReanchor('sess-1');
+        // The player's stop report before the reload: a position, not a stop.
+        await c.reportPlaybackStopped(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 312),
+          playSessionId: 'sess-1',
+        );
+        expect(stopped, isEmpty);
+
+        final moved = await open(c, const Duration(seconds: 1800), seekReanchor: true);
+        final body = replanBodies.single;
+        expect(body['operation'], 'seek_reanchor');
+        expect(body['position_seconds'], 1800);
+        expect(body['failed_plan_id'], 'plan-1');
+        expect(body['plan_attempt_key'], 'remux:hls');
+        expect(body['attempted_plan_keys'], ['remux:hls']);
+        expect(body['playback_attempt_id'], startBodies.single['playback_attempt_id']);
+        expect(body['installation_id'], 'inst-1');
+        expect(body['selected_tracks'], {
+          'audio': {'index': 0},
+        });
+        expect(body['replan_request_id'], isNotEmpty);
+        expect(startBodies, hasLength(1), reason: 'no new session');
+        expect(moved.playSessionId, 'sess-1');
+        expect(moved.videoUrl, endsWith('/api/v2/stream/sess-1/master.m3u8?st=b'));
+        expect(moved.mediaInfo!.timelineOffset, const Duration(seconds: 1798));
+
+        // The same session goes on: its progress sequence keeps counting.
+        await c.reportPlaybackProgress(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 1801),
+          duration: const Duration(minutes: 45),
+          playSessionId: 'sess-1',
+        );
+        final sequences = progressBodies.map((b) => b['sequence'] as int).toList();
+        expect(sequences, [1, 2, 3]);
+        await c.reportPlaybackStopped(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 1802),
+          playSessionId: 'sess-1',
+        );
+        expect(stopped, ['sess-1'], reason: 'a later stop is a real stop again');
+      });
+
+      test('a refused re-anchor falls back to a fresh start at the target', () async {
+        final c = fakeSilo(replan: (_) => _problem(409, 'stale_playback_plan'));
+        await open(c, const Duration(seconds: 300));
+        c.holdSessionForSeekReanchor('sess-1');
+        await c.reportPlaybackStopped(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 305),
+          playSessionId: 'sess-1',
+        );
+        final restarted = await open(c, const Duration(seconds: 1800), seekReanchor: true);
+        expect(replanBodies, hasLength(1));
+        expect(stopped, ['sess-1'], reason: 'the held session is stopped before the new one starts');
+        expect(startBodies.last['start_position'], 1800);
+        expect(restarted.playSessionId, 'sess-2');
+      });
+
+      test('without seek_reanchor_v1 nothing is held: stop, then a fresh start', () async {
+        final c = fakeSilo(advertises: false, replan: reanchoredAt);
+        await open(c, const Duration(seconds: 300));
+        expect(startBodies.single['client_features'], isNot(contains('seek_reanchor_v1')));
+        c.holdSessionForSeekReanchor('sess-1');
+        await c.reportPlaybackStopped(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 305),
+          playSessionId: 'sess-1',
+        );
+        expect(stopped, ['sess-1']);
+        await open(c, const Duration(seconds: 1800), seekReanchor: true);
+        expect(replanBodies, isEmpty);
+        expect(startBodies.last['start_position'], 1800);
+      });
+
+      test('a held session no reload claims is stopped after the timeout', () async {
+        final saved = SiloClient.reanchorHoldTimeout;
+        SiloClient.reanchorHoldTimeout = const Duration(milliseconds: 20);
+        addTearDown(() => SiloClient.reanchorHoldTimeout = saved);
+        final c = fakeSilo(replan: reanchoredAt);
+        await open(c, const Duration(seconds: 300));
+        c.holdSessionForSeekReanchor('sess-1');
+        await c.reportPlaybackStopped(
+          itemId: 'episode:e1',
+          position: const Duration(seconds: 305),
+          playSessionId: 'sess-1',
+        );
+        expect(stopped, isEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(stopped, ['sess-1']);
+      });
+    });
+
     group('start position', () {
       Map<String, dynamic> remuxPlan = {
         'delivery': 'server_remux_hls',
@@ -1558,6 +1776,27 @@ void main() {
       final stop = requests.singleWhere((r) => r.method == 'DELETE');
       expect(Uri.decodeComponent(stop.url.path), endsWith('/api/v2/playback/sess-dl'));
       expect((jsonDecode(stop.body) as Map)['installation_id'], 'inst-1');
+    });
+
+    test('the subtitle listing session starts and stops at the title\'s resume point', () async {
+      final c = downloadClient();
+      final item = MediaItem.silo(id: 'movie:m1', kind: MediaKind.movie, serverId: 'srv-1', viewOffsetMs: 754000);
+      final fetch = await c.resolveDownloadSubtitlesNow(item, mediaSourceId: '42');
+      final start = requests.singleWhere((r) => r.url.path.endsWith('/playback/start'));
+      expect((jsonDecode(start.body) as Map)['start_position'], 754);
+      await fetch.release();
+      final stop = jsonDecode(requests.singleWhere((r) => r.method == 'DELETE').body) as Map;
+      expect(stop['position'], 754, reason: 'no new view: the stop names the same point');
+      expect(stop['is_paused'], isTrue);
+
+      // A title never started stops at 0, not with no position at all.
+      requests.clear();
+      final fresh = await c.resolveDownloadSubtitlesNow(
+        MediaItem.silo(id: 'movie:m1', kind: MediaKind.movie, serverId: 'srv-1'),
+        mediaSourceId: '42',
+      );
+      await fresh.release();
+      expect((jsonDecode(requests.singleWhere((r) => r.method == 'DELETE').body) as Map)['position'], 0);
     });
 
     test('listing download subtitles refreshes a half-spent token first', () async {

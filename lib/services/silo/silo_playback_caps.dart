@@ -26,10 +26,16 @@ abstract final class SiloPlaybackCaps {
   /// [clientFeatures], with [pausedTimeoutFeature] for a start whose player
   /// can leave on that answer (the video player; not the short sessions for
   /// download subtitles or an external player).
-  static List<String> clientFeaturesFor({required bool pausedTimeout}) => [
+  static List<String> clientFeaturesFor({required bool pausedTimeout, bool seekReanchor = false}) => [
     ...clientFeatures,
     if (pausedTimeout) pausedTimeoutFeature,
+    if (seekReanchor) seekReanchorFeature,
   ];
+
+  /// A server feature (`GET /playback/capabilities`), listed back by a client
+  /// that answers `can_seek_anywhere: false` plans with `seek_reanchor`
+  /// replans, as Silo's apps do.
+  static const seekReanchorFeature = 'seek_reanchor_v1';
 
   static const _containers = <String>[
     'mkv',

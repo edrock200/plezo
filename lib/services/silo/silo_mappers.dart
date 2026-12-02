@@ -47,6 +47,20 @@ abstract final class SiloMappers {
     return Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
   }
 
+  /// How far the plan's stream can be sought (`timeline`): the window's end
+  /// in source time (null when the server names none) and whether it can be
+  /// sought anywhere (only an explicit `false` says no).
+  static ({Duration? windowEnd, bool canSeekAnywhere}) planSeekWindow(Object? plan) {
+    final timeline = plan is Map ? plan['timeline'] : null;
+    if (timeline is! Map) return (windowEnd: null, canSeekAnywhere: true);
+    final end = timeline['seek_window_end_seconds'];
+    Duration? windowEnd;
+    if (end is num && end.isFinite && end > 0 && end < 31536000) {
+      windowEnd = Duration(microseconds: (end.toDouble() * Duration.microsecondsPerSecond).round());
+    }
+    return (windowEnd: windowEnd, canSeekAnywhere: timeline['can_seek_anywhere'] != false);
+  }
+
   /// A text sidecar of a plan whose stream starts [offset] into the source.
   /// Sidecar cues are in source time while the player lays them on the
   /// stream's clock, so they are asked for as WebVTT shifted by −[offset]

@@ -76,6 +76,11 @@ class PlaybackInitializationOptions {
   /// could only fail the same way.
   final bool forceTranscode;
 
+  /// A seek past what the playing server stream holds: a backend that can
+  /// re-anchor its held session at [startPosition] does so (Silo's
+  /// `seek_reanchor` replan, see `SeekReanchorSupport`); others start afresh.
+  final bool seekReanchor;
+
   const PlaybackInitializationOptions({
     required this.metadata,
     required this.selectedMediaIndex,
@@ -90,6 +95,7 @@ class PlaybackInitializationOptions {
     this.transcodeSessionId,
     this.startPosition,
     this.forceTranscode = false,
+    this.seekReanchor = false,
   });
 }
 

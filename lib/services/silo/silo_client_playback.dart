@@ -59,6 +59,23 @@ class _SiloPlaybackSession {
 
   Future<void>? stopping;
   bool stopped = false;
+
+  /// What a `seek_reanchor` replan needs: the plan the session plays (its
+  /// `plan_id`, `plan_attempt_key`, `selected_tracks`), the start's attempt,
+  /// quality and cap, the plan keys tried, and whether the server re-anchors.
+  Map<dynamic, dynamic>? plan;
+  String? playbackAttemptId;
+  String? qualityPreference;
+  int? bandwidthCapKbps;
+  bool originalOnly = false;
+  final List<String> attemptedPlanKeys = [];
+  bool reanchors = false;
+
+  /// Held through the stop report before a seek's reload
+  /// ([_SiloPlaybackMethods.holdSessionForSeekReanchor]); released by the
+  /// replan, or after [SiloClient.reanchorHoldTimeout].
+  bool heldForReanchor = false;
+  Timer? holdTimer;
 }
 
 mixin _SiloPlaybackMethods on MediaServerCacheMixin {
@@ -71,6 +88,9 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
   String? _installationId;
 
   final Map<String, _SiloPlaybackSession> _sessions = {};
+
+  /// `features` of `GET /playback/capabilities` (`seek_reanchor_v1`, …).
+  Set<String> _serverFeatures = const {};
 
   /// Sessions the server ended for good, and why ([SiloSessionEnd]): an
   /// administrator's stop (410 `playback_session_ended`) or a pause past the
@@ -117,6 +137,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     final data = await _api.getJson('/api/v2/playback/capabilities');
     final protocols = data['protocol_versions'];
     final features = data['features'];
+    if (features is List) _serverFeatures = {for (final f in features) f.toString()};
     final installation = data['installation_id']?.toString() ?? '';
     final ok =
         data['state'] == 'available' &&
@@ -178,16 +199,18 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     bool pausedTimeout = false,
     Map<String, Object?> Function(Map<String, Object?> body)? shapeBody,
   }) async {
-    final appVersion = _api.device.clientVersion;
-    final formFactor = _api.device.formFactor.playbackFormFactor;
     final metered = await _isMetered();
+    final attemptId = const Uuid().v4();
     Map<String, Object?> baseBody(String installationId) => {
       'protocol_version': SiloPlaybackCaps.protocolVersion,
       'installation_id': installationId,
       'file_id': fileId,
       'profile_id': connection.profileId,
-      'playback_attempt_id': const Uuid().v4(),
-      'client_features': SiloPlaybackCaps.clientFeaturesFor(pausedTimeout: pausedTimeout),
+      'playback_attempt_id': attemptId,
+      'client_features': SiloPlaybackCaps.clientFeaturesFor(
+        pausedTimeout: pausedTimeout,
+        seekReanchor: _serverFeatures.contains(SiloPlaybackCaps.seekReanchorFeature),
+      ),
       'quality_preference': SiloPlaybackCaps.qualityPreference(preset),
       'bandwidth_cap_kbps': ?preset.videoBitrateKbps,
       'subtitle_fidelity_preference': 'preserve',
@@ -200,15 +223,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
       'start_position': startPosition == null || startPosition <= Duration.zero ? 0 : _seconds(startPosition),
       'audio_track_index': ?audioIndex,
       'client_capabilities': SiloPlaybackCaps.clientCapabilities(),
-      'client_playback_context': () {
-        final context = SiloPlaybackCaps.playbackContext(appVersion: appVersion, formFactor: formFactor);
-        if (originalOnly) {
-          final deliveries = Map<String, Object?>.from(context['deliveries']! as Map);
-          deliveries.removeWhere((key, _) => key != 'original_http');
-          context['deliveries'] = deliveries;
-        }
-        return context;
-      }(),
+      'client_playback_context': _playbackContextBody(originalOnly: originalOnly),
     };
 
     Map<String, Object?> body(String installationId) {
@@ -230,7 +245,129 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     if (data is! Map<String, dynamic>) {
       throw PlaybackException(t.messages.playbackDataInvalid, reason: PlaybackFailureReason.invalidPlaybackData);
     }
-    return {...data, '_installation_id': installationId};
+    return {...data, '_installation_id': installationId, '_playback_attempt_id': attemptId};
+  }
+
+  /// [SeekReanchorSupport]: keep [playSessionId] through the stop report the
+  /// player sends before reloading for a seek past the produced stream. Only
+  /// a session whose server re-anchors is held.
+  void holdSessionForSeekReanchor(String playSessionId) {
+    final session = _sessions[playSessionId];
+    if (session == null || session.stopped || session.stopping != null || !session.reanchors) return;
+    session.heldForReanchor = true;
+    session.holdTimer?.cancel();
+    session.holdTimer = Timer(SiloClient.reanchorHoldTimeout, () {
+      if (!session.heldForReanchor) return;
+      appLogger.d('SiloClient: held session not re-anchored in time; stopping it');
+      _releaseHold(session);
+      unawaited(_stopSession(session, position: session.lastReportedPosition, isPaused: true).catchError((_) {}));
+    });
+  }
+
+  _SiloPlaybackSession? _heldSessionFor(String itemId, String fileId) {
+    for (final session in _sessions.values) {
+      if (session.heldForReanchor && !session.stopped && session.itemId == itemId && session.fileId == fileId) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  void _releaseHold(_SiloPlaybackSession session) {
+    session.heldForReanchor = false;
+    session.holdTimer?.cancel();
+    session.holdTimer = null;
+  }
+
+  /// `POST /playback/{session}/replan` with `operation: seek_reanchor`: the
+  /// server reopens the playing recipe at [target] (source seconds) and
+  /// answers a plan whose timeline starts there. Answers the decision, shaped
+  /// like a start's, or null when the server could not (the caller starts
+  /// afresh). A 410 for a session the server ended leaves playback.
+  Future<Map<String, dynamic>?> _reanchor(_SiloPlaybackSession session, Duration target) async {
+    final plan = session.plan;
+    if (plan == null || !session.reanchors) return null;
+    final replanId = const Uuid().v4();
+    Map<String, Object?> body(String installationId) => {
+      'protocol_version': SiloPlaybackCaps.protocolVersion,
+      'installation_id': installationId,
+      'client_features': SiloPlaybackCaps.clientFeaturesFor(pausedTimeout: true, seekReanchor: true),
+      'operation': 'seek_reanchor',
+      'playback_attempt_id': session.playbackAttemptId ?? const Uuid().v4(),
+      'replan_request_id': replanId,
+      'failed_plan_id': plan['plan_id']?.toString() ?? '',
+      'plan_attempt_id': const Uuid().v4(),
+      'plan_attempt_key': plan['plan_attempt_key']?.toString() ?? '',
+      'attempted_plan_keys': session.attemptedPlanKeys.length > 16
+          ? session.attemptedPlanKeys.sublist(session.attemptedPlanKeys.length - 16)
+          : session.attemptedPlanKeys,
+      'attempt_count': 1,
+      'quality_preference': session.qualityPreference ?? 'auto',
+      'bandwidth_cap_kbps': ?session.bandwidthCapKbps,
+      'position_seconds': _seconds(target),
+      'selected_tracks': plan['selected_tracks'] is Map ? plan['selected_tracks'] : const <String, Object?>{},
+      'client_capabilities': SiloPlaybackCaps.clientCapabilities(),
+      'client_playback_context': _playbackContextBody(originalOnly: session.originalOnly),
+    };
+    final path = '/api/v2/playback/${Uri.encodeComponent(session.sessionId)}/replan';
+    try {
+      var installationId = session.installationId;
+      var response = await _api.request('POST', path, body: body(installationId));
+      if (response.statusCode == 409 && siloProblemCode(response.data) == 'installation_changed') {
+        installationId = await _ensureInstallationId(refresh: true);
+        response = await _api.request('POST', path, body: body(installationId));
+      }
+      final status = response.statusCode;
+      final end = SiloSessionEnd.of(status, response.data);
+      if (end != null) {
+        _releaseHold(session);
+        session.stopped = true;
+        _sessions.remove(session.sessionId);
+        _endedSessions[session.sessionId] = end;
+        throw _sessionEndedException(end, response.data);
+      }
+      final data = response.data;
+      if (status < 200 || status >= 300 || data is! Map<String, dynamic>) {
+        appLogger.i(
+          'SiloClient: seek reanchor refused status=$status '
+          'problem=${siloProblemCode(data) ?? '-'}; starting afresh at ${target.inSeconds} s',
+        );
+        return null;
+      }
+      final newPlan = data['playback_plan'];
+      final stream = newPlan is Map ? newPlan['stream'] : null;
+      if (data['outcome'] != 'playable' || newPlan is! Map || stream is! Map || stream['url'] == null) {
+        appLogger.i('SiloClient: seek reanchor answered outcome=${data['outcome']}; starting afresh');
+        return null;
+      }
+      _releaseHold(session);
+      appLogger.i(
+        'SiloClient: seek reanchored target=${target.inSeconds} s '
+        'origin=${SiloMappers.planTimelineOffset(newPlan).inSeconds} s '
+        'same_route=${newPlan['plan_attempt_key'] == plan['plan_attempt_key']}',
+      );
+      return {...data, 'session_id': data['session_id'] ?? session.sessionId, '_installation_id': installationId};
+    } on PlaybackSessionTerminatedException {
+      rethrow;
+    } catch (e) {
+      appLogger.i('SiloClient: seek reanchor failed (${e.runtimeType}); starting afresh');
+      return null;
+    }
+  }
+
+  /// `client_playback_context` of a start or replan; [originalOnly] keeps
+  /// only the original file's delivery.
+  Map<String, Object?> _playbackContextBody({bool originalOnly = false}) {
+    final context = SiloPlaybackCaps.playbackContext(
+      appVersion: _api.device.clientVersion,
+      formFactor: _api.device.formFactor.playbackFormFactor,
+    );
+    if (originalOnly) {
+      final deliveries = Map<String, Object?>.from(context['deliveries']! as Map);
+      deliveries.removeWhere((key, _) => key != 'original_http');
+      context['deliveries'] = deliveries;
+    }
+    return context;
   }
 
   /// Whether the active link is metered. Like the rest of Plezy, cellular
@@ -311,22 +448,35 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
       _ => null,
     };
 
-    await _stopStaleSessions(metadata.id);
+    // A seek past what the playing stream holds: re-anchor the held session
+    // at the target when the server can; otherwise (or when it refuses) a
+    // fresh start at the target replaces it.
+    final reanchoredFrom = options.seekReanchor ? _heldSessionFor(metadata.id, fileId) : null;
+    Map<String, dynamic>? reanchored;
+    if (reanchoredFrom != null && options.startPosition != null) {
+      reanchored = await _reanchor(reanchoredFrom, options.startPosition!);
+    }
     final Map<String, dynamic> decision;
-    try {
-      decision = await _startPlayback(
-        fileId: fileId,
-        preset: options.qualityPreset,
-        audioIndex: audioIndex,
-        startPosition: options.startPosition,
-        // The video player leaves on the paused-timeout answer with its own
-        // notice. The download-subtitle and external-player sessions cannot,
-        // so they keep the default.
-        pausedTimeout: true,
-      );
-    } catch (error, stackTrace) {
-      if (error is PlaybackException) rethrow;
-      Error.throwWithStackTrace(classifyPlaybackFailure(error), stackTrace);
+    if (reanchored != null) {
+      decision = reanchored;
+    } else {
+      if (reanchoredFrom != null) _releaseHold(reanchoredFrom);
+      await _stopStaleSessions(metadata.id);
+      try {
+        decision = await _startPlayback(
+          fileId: fileId,
+          preset: options.qualityPreset,
+          audioIndex: audioIndex,
+          startPosition: options.startPosition,
+          // The video player leaves on the paused-timeout answer with its own
+          // notice. The download-subtitle and external-player sessions cannot,
+          // so they keep the default.
+          pausedTimeout: true,
+        );
+      } catch (error, stackTrace) {
+        if (error is PlaybackException) rethrow;
+        Error.throwWithStackTrace(classifyPlaybackFailure(error), stackTrace);
+      }
     }
 
     if (decision['outcome'] != 'playable') {
@@ -372,7 +522,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
             planSelected: planAudio,
           );
     _playingFileIds[metadata.id] = fileId;
-    _sessions[sessionId] = _SiloPlaybackSession(
+    final newSession = _sessions[sessionId] = _SiloPlaybackSession(
       sessionId: sessionId,
       installationId: decision['_installation_id'].toString(),
       itemId: metadata.id,
@@ -387,6 +537,27 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
       isOriginal: isOriginal,
       seriesKey: seriesKey,
     );
+    newSession
+      ..plan = plan
+      ..playbackAttemptId = reanchoredFrom?.playbackAttemptId ?? decision['_playback_attempt_id']?.toString()
+      ..qualityPreference =
+          reanchoredFrom?.qualityPreference ?? SiloPlaybackCaps.qualityPreference(options.qualityPreset)
+      ..bandwidthCapKbps = reanchoredFrom?.bandwidthCapKbps ?? options.qualityPreset.videoBitrateKbps
+      ..reanchors =
+          _serverFeatures.contains(SiloPlaybackCaps.seekReanchorFeature) ||
+          (decision['server_features'] is List &&
+              (decision['server_features'] as List).contains(SiloPlaybackCaps.seekReanchorFeature));
+    if (reanchoredFrom != null && reanchored != null) {
+      // The same session goes on: progress sequences keep counting.
+      newSession
+        ..sequence = reanchoredFrom.sequence
+        ..lastReportedPosition = reanchoredFrom.lastReportedPosition
+        ..attemptedPlanKeys.addAll(reanchoredFrom.attemptedPlanKeys);
+    }
+    final planKey = plan['plan_attempt_key']?.toString();
+    if (planKey != null && planKey.isNotEmpty && !newSession.attemptedPlanKeys.contains(planKey)) {
+      newSession.attemptedPlanKeys.add(planKey);
+    }
 
     // Sidecars: the original file already carries its embedded subtitles,
     // so only external files and subtitles stored on the server (provider
@@ -463,6 +634,10 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
       extraSubtitleTracks: storedTracks,
     );
     if (timelineOffset > Duration.zero) mediaInfo = mediaInfo.copyWith(timelineOffset: timelineOffset);
+    final seekWindow = SiloMappers.planSeekWindow(plan);
+    if (seekWindow.windowEnd != null || !seekWindow.canSeekAnywhere) {
+      mediaInfo = mediaInfo.copyWith(seekWindowEnd: seekWindow.windowEnd, canSeekAnywhere: seekWindow.canSeekAnywhere);
+    }
     if (profileTracks && inventory is List) {
       mediaInfo = _applySubtitleStart(
         mediaInfo,
@@ -658,7 +833,11 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
   /// A download's external subtitles, listed just before they are fetched:
   /// a direct-play session is opened only to list its sidecars (their URLs
   /// carry a freshly refreshed access token), and [DeferredSubtitleFetch.release]
-  /// stops it once the files are in.
+  /// stops it once the files are in. Only a file whose watch detail lists
+  /// external subtitles opens one (embedded tracks come with the file and
+  /// stored ones are not sidecars of a download). The session starts and stops
+  /// at the title's own resume point, so the server records no new view and
+  /// Continue Watching does not change.
   Future<DeferredSubtitleFetch> resolveDownloadSubtitlesNow(
     MediaItem item, {
     int mediaIndex = 0,
@@ -677,7 +856,13 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     final fileId = version['file_id']?.toString();
     if (fileId == null || fileId.isEmpty || !_hasExternalSubtitles(version)) return DeferredSubtitleFetch.none;
     await _api.refreshTokensIfHalfSpent();
-    final decision = await _startPlayback(fileId: fileId, preset: TranscodeQualityPreset.original, originalOnly: true);
+    final resume = _knownResumePosition(item, watch);
+    final decision = await _startPlayback(
+      fileId: fileId,
+      preset: TranscodeQualityPreset.original,
+      originalOnly: true,
+      startPosition: resume,
+    );
     final sessionId = decision['session_id']?.toString();
     Future<void> release() async {
       if (sessionId == null || sessionId.isEmpty) return;
@@ -688,7 +873,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
         fileId: fileId,
       );
       try {
-        await _stopSession(session, position: null, isPaused: true);
+        await _stopSession(session, position: resume, isPaused: true);
       } catch (e) {
         // It expires on the server anyway.
         appLogger.d('SiloClient: stopping the subtitle listing session failed', error: e.runtimeType);
@@ -696,6 +881,18 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     }
 
     return DeferredSubtitleFetch(perPart: [_externalSubtitleSpecsOf(decision)], release: release);
+  }
+
+  /// Where the title stands on the server: the watch detail's own position
+  /// (also under 30 s, which the resume mapping drops), else the item's resume
+  /// point, else 0.
+  static Duration _knownResumePosition(MediaItem item, Map<String, dynamic> watch) {
+    final userData = watch['user_data'];
+    final raw = watch['position_seconds'] ?? (userData is Map ? userData['position_seconds'] : null);
+    final seconds = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+    if (seconds != null && seconds >= 0) return Duration(milliseconds: (seconds * 1000).round());
+    final offset = item.viewOffsetMs;
+    return offset != null && offset > 0 ? Duration(milliseconds: offset) : Duration.zero;
   }
 
   /// A signed, header-free link to the original file. The account token is
@@ -1126,6 +1323,20 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
         await _api.send('POST', '/api/v2/watched/${Uri.encodeComponent(itemId)}');
       } else {
         await _syncProgress(itemId, position: position, duration: total);
+      }
+      return;
+    }
+    if (session.heldForReanchor) {
+      // A seek's reload follows with a seek_reanchor replan of this session:
+      // the stop report only records the position (the hold's timeout stops
+      // it should no replan come).
+      try {
+        await _sendProgress(session, position, true);
+      } on PlaybackSessionTerminatedException {
+        _releaseHold(session);
+        rethrow;
+      } catch (e) {
+        appLogger.d('SiloClient: progress of a held session failed', error: e.runtimeType);
       }
       return;
     }

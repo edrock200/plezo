@@ -34,6 +34,14 @@ class MediaSourceInfo {
   /// file. Not used together with [partTimeline].
   final Duration timelineOffset;
 
+  /// How far the open stream can be sought, for a server stream that holds
+  /// only part of its source (Silo: `timeline.seek_window_end_seconds`, item
+  /// time; null when the server names no end), and whether it can be sought
+  /// anywhere (`timeline.can_seek_anywhere`; false for a copy remux or a
+  /// growing transcode). See `seekNeedsNewStream`.
+  final Duration? seekWindowEnd;
+  final bool canSeekAnywhere;
+
   /// Jellyfin default stream indexes for this source. A subtitle index of -1
   /// is an explicit server/user decision to start with subtitles off.
   final int? defaultAudioStreamIndex;
@@ -59,6 +67,8 @@ class MediaSourceInfo {
     this.partIndex,
     this.partTimeline,
     this.timelineOffset = Duration.zero,
+    this.seekWindowEnd,
+    this.canSeekAnywhere = true,
     this.defaultAudioStreamIndex,
     this.defaultSubtitleStreamIndex,
     this.trickplayByWidth,
@@ -72,6 +82,8 @@ class MediaSourceInfo {
     List<MediaAudioTrack>? audioTracks,
     List<MediaSubtitleTrack>? subtitleTracks,
     Duration? timelineOffset,
+    Duration? seekWindowEnd,
+    bool? canSeekAnywhere,
   }) {
     return MediaSourceInfo(
       videoUrl: videoUrl,
@@ -85,6 +97,8 @@ class MediaSourceInfo {
       partIndex: partIndex,
       partTimeline: partTimeline,
       timelineOffset: timelineOffset ?? this.timelineOffset,
+      seekWindowEnd: seekWindowEnd ?? this.seekWindowEnd,
+      canSeekAnywhere: canSeekAnywhere ?? this.canSeekAnywhere,
       defaultAudioStreamIndex: defaultAudioStreamIndex,
       defaultSubtitleStreamIndex: defaultSubtitleStreamIndex,
       trickplayByWidth: trickplayByWidth,

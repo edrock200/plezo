@@ -10,6 +10,7 @@ import '../../connection/connection.dart';
 import '../../exceptions/media_server_exceptions.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/chapter_marker_classifier.dart';
+import '../../media/seek_reanchor.dart';
 import '../../media/artist_discography.dart';
 import '../../media/download_resolution.dart';
 import '../../media/home_watch_state.dart';
@@ -114,8 +115,14 @@ class SiloClient
         HomeWatchStateClient,
         MembershipListsClient,
         PlaybackSessionRestartGuard,
+        SeekReanchorSupport,
         SourceTrackPickClient {
   SiloClient._({required this._connection, required this._api});
+
+  /// How long a session held for a seek's reload waits for its
+  /// `seek_reanchor` replan before it is stopped after all.
+  @visibleForTesting
+  static Duration reanchorHoldTimeout = const Duration(seconds: 30);
 
   /// Build a client for [connection]. Network I/O stays lazy.
   static Future<SiloClient> create(SiloConnection connection, {http.Client? httpClient}) async {

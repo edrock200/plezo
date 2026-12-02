@@ -406,6 +406,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     bool showErrorUi = true,
     bool? forceTranscode,
     PlaybackTransitionLease? transitionLease,
+    bool seekReanchor = false,
     String reason = 'media reload',
   }) async {
     if (_shuttingDown) return MediaReloadOutcome.superseded;
@@ -625,6 +626,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
             transcodeSessionId: _playbackTranscodeSessionId,
             startPosition: openResumePosition,
             forceTranscode: targetForceTranscode,
+            seekReanchor: seekReanchor,
           ),
           offlineLibraryMode: _offlineLibraryMode,
           downloadOutranksQuality: downloadOutranksQuality,

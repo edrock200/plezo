@@ -39,7 +39,28 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
         'Seek to ${target.inMilliseconds}ms is before the stream origin ${streamOffset.inMilliseconds}ms; '
         'restarting the stream there',
       );
-      await _openStackedPartAt(target, reason: 'seek before stream origin');
+      await _reopenStreamAt(target, reason: 'seek before stream origin');
+      return;
+    }
+    // A copy remux or growing transcode holds segments only up to what the
+    // server has produced: a seek past that needs the stream reopened there,
+    // within the session when the server re-anchors (Silo seek_reanchor).
+    final info = _currentMediaInfo;
+    if (!widget.isLive &&
+        partTimeline == null &&
+        info != null &&
+        seekNeedsNewStream(
+          target: target,
+          windowEnd: info.seekWindowEnd,
+          canSeekAnywhere: info.canSeekAnywhere,
+          knownEnd: _knownStreamEnd(currentPlayer),
+        )) {
+      if (!(isCurrent?.call() ?? true)) return;
+      appLogger.i(
+        'Seek to ${target.inSeconds}s is past what the stream holds '
+        '(window end ${info.seekWindowEnd?.inSeconds ?? '-'}s, known end ${_knownStreamEnd(currentPlayer).inSeconds}s)',
+      );
+      await _reopenStreamAt(target, reason: 'seek past the produced stream');
       return;
     }
     // Finish an already-dispatched seek before issuing a newer target; an old
@@ -55,6 +76,32 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
       _nativeSeekDrain!.complete();
       _nativeSeekDrain = null;
     }
+  }
+
+  /// Reopen the server stream at [target]: within the playing session when
+  /// its client re-anchors ([SeekReanchorSupport], Silo's `seek_reanchor`),
+  /// else as a fresh start there.
+  Future<MediaReloadOutcome> _reopenStreamAt(Duration target, {required String reason}) {
+    final client = _playbackSession?.reportingClient;
+    final playSessionId = _playbackPlaySessionId;
+    final reanchor = client is SeekReanchorSupport && playSessionId != null;
+    if (reanchor) (client as SeekReanchorSupport).holdSessionForSeekReanchor(playSessionId);
+    appLogger.d('Reopening the stream at ${target.inSeconds}s (${reanchor ? 're-anchor' : 'fresh start'}): $reason');
+    return _reloadMediaInPlace(
+      metadata: _currentMetadata,
+      resumePosition: target,
+      preserveCurrentTrackSelection: true,
+      startPaused: !_playbackIntentShouldPlay,
+      seekReanchor: reanchor,
+      reason: reason,
+    );
+  }
+
+  /// The furthest position the open stream is known to hold: the playhead or
+  /// the buffered end, whichever is later (item time).
+  Duration _knownStreamEnd(Player currentPlayer) {
+    final state = currentPlayer.state;
+    return state.buffer > state.position ? state.buffer : state.position;
   }
 
   /// Open the file of a stacked item that holds [target] in place of the one
