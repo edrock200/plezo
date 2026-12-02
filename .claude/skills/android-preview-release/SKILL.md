@@ -105,6 +105,13 @@ description: Build, publish and verify Plezilo's Android preview APKs (the Silo-
 - **2.25.0 merge:** numbering by "count of releases + 1" reused a deleted release's tag, and
   "pubspec build + N" would have restarted below the last preview's build after an upstream merge.
   Number from the highest existing tag and keep the build above the last recorded one.
+- **2.77.0 (first build):** an `ANDROID_KEY_ALIAS` *secret* holding `preview` made GitHub drop the
+  build job's `tag` output ("Skip output 'tag' since it may contain secret"), so publishing failed with
+  "GitHub Releases requires a tag". Never put a common word in a secret a job reads; the alias now comes
+  from `vars.ANDROID_KEY_ALIAS || 'preview'`. Search a failed build's log for `Skip output`.
+- **2.77.0 (first build):** GitHub's Windows runners moved the workspace from `C:` to `D:`; the restored
+  native-deps cache (CMake FetchContent sub-builds) failed with "CMakeCache.txt directory ... is different".
+  The cache key now carries the drive. Job logs are readable with `gh api repos/<o>/<r>/actions/jobs/<id>/logs`.
 
 ## Release notes (change log)
 - Every release page carries a plain-language change log from `docs/silo-preview-changelog.md`

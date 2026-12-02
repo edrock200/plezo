@@ -177,7 +177,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ matrix.native_cache_path }}
-          key: silo-preview-windows-native-${{ matrix.arch }}-${{ hashFiles('windows/CMakeLists.txt', 'mpv-build.lock.json') }}
+          # CMake caches absolute paths: a cache made on another drive (runners moved from C: to D:)
+          # fails with "CMakeCache.txt directory ... is different", so the drive is part of the key.
+          key: silo-preview-windows-native-${{ matrix.arch }}-${{ startsWith(github.workspace, 'C:') && 'c' || 'd' }}-${{ hashFiles('windows/CMakeLists.txt', 'mpv-build.lock.json') }}
 
       - name: Setup Flutter
         if: matrix.flutter_setup == 'action'

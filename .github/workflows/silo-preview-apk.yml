@@ -160,7 +160,9 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          # The alias is not a secret: a secret whose value is a common word ("preview") makes
+          # GitHub drop every job output containing it, e.g. the tag silo-preview-<version>.
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'preview' }}
           PASSPHRASE: ${{ secrets.PREVIEW_KEYSTORE_PASSPHRASE }}
         run: |
           set -euo pipefail
@@ -208,7 +210,7 @@ jobs:
                 echo "Any workflow run that can restore this branch's caches (for example a pull request into this branch) could copy it and sign an APK that installs over Plezilo."
                 echo
                 echo "**Fix (repository settings › Secrets and variables › Actions):**"
-                echo "- Best: add \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_STORE_PASSWORD\`, \`ANDROID_KEY_PASSWORD\` and \`ANDROID_KEY_ALIAS\` (a stable key that never expires)."
+                echo "- Best: add \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_STORE_PASSWORD\` and \`ANDROID_KEY_PASSWORD\` (a stable key that never expires)."
                 echo "- At least: add \`PREVIEW_KEYSTORE_PASSPHRASE\` (a long random string). The next build saves the key encrypted and deletes the plaintext cache entry."
                 echo "- Also: Settings › Actions › General › require approval for all outside collaborators' workflow runs."
               } >> "$GITHUB_STEP_SUMMARY"

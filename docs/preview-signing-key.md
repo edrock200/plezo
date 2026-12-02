@@ -39,10 +39,15 @@ Create these repository secrets:
 | `ANDROID_KEYSTORE_BASE64` | output of `base64 -w0 preview.jks` (macOS: `base64 -i preview.jks`) |
 | `ANDROID_STORE_PASSWORD` | the contents of `password` |
 | `ANDROID_KEY_PASSWORD` | the contents of `password` (the same) |
-| `ANDROID_KEY_ALIAS` | `preview` |
 
 The APK build prefers these secrets over the cache, so the next preview is signed with the same key and installs as
 an update. Check that release's notes: there must be no "uninstall first" warning. After that the cache no longer
 matters, and the downloaded artifact can be deleted.
+
+Do **not** add an `ANDROID_KEY_ALIAS` secret: the alias is `preview` and is not secret. GitHub hides every job output
+that contains a secret's value, so a secret holding the word "preview" blanks the release tag `silo-preview-<version>`
+and publishing fails ("GitHub Releases requires a tag"; it happened to 2.77.0's first build). A different alias goes in
+the repository *variable* `ANDROID_KEY_ALIAS`. An existing `ANDROID_KEY_ALIAS` secret is harmless now (the preview
+workflow no longer reads it) and can be deleted.
 
 Last export run: 2026-12-02 (triggered from the Claude session after PREVIEW_KEYSTORE_PASSPHRASE was set).
