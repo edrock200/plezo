@@ -2,6 +2,10 @@
 
 What changed in each preview (Android, and Windows and macOS where the release has them), in plain language. Each `## silo-preview-…` section is copied onto the GitHub release page with that tag by `.github/workflows/silo-release-notes.yml` whenever this file changes. Write the next preview's notes under `## Next preview
 
+## silo-preview-2.77.0
+
+Released 2026-12-02. Android and Windows.
+
 ## Next preview
 
 - **Silo: jumping far ahead in a remuxed or converted stream:** when Silo builds a stream as you watch (a copy of the file, or a conversion that is still running), seeking past what it has made so far used to stall or snap back. Plezilo now asks Silo to restart that stream at the spot you picked, within the same playback session, and plays on from there. A server that can't do that gets a fresh start at that spot instead. *(please test with your server)*
