@@ -184,6 +184,19 @@ void main() {
       expect(SiloSubtitleRules.storedId({'sync_key': 'stored-12'}), '12');
       expect(SiloSubtitleRules.storedId({'url': '/s/3.vtt?file_id=1&downloaded_subtitle_id=9&x=1'}), '9');
       expect(SiloSubtitleRules.storedId({'sync_key': 'external-abc'}), isNull);
+      // The documented field wins over both fallbacks, also without a URL or sync key.
+      expect(SiloSubtitleRules.storedId({'stored_subtitle_id': 41}), '41');
+      expect(
+        SiloSubtitleRules.storedId({
+          'stored_subtitle_id': 41,
+          'sync_key': 'stored-12',
+          'url': '/s.vtt?downloaded_subtitle_id=9',
+        }),
+        '41',
+      );
+      expect(SiloSubtitleRules.storedId({'stored_subtitle_id': '77'}), '77');
+      expect(SiloSubtitleRules.storedId({'stored_subtitle_id': 0, 'sync_key': 'stored-12'}), '12');
+      expect(SiloSubtitleRules.storedId({'stored_subtitle_id': null, 'sync_key': 'stored-12'}), '12');
       expect(SiloSubtitleRules.storedTrackId('7'), SiloSubtitleRules.storedTrackIdBase + 7);
       expect(SiloSubtitleRules.storedTrackId('abc'), isNull);
       expect(SiloSubtitleRules.storedTrackId('0'), isNull);

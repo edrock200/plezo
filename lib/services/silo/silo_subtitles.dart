@@ -369,9 +369,15 @@ abstract final class SiloSubtitleRules {
     return source == 'embedded' && codec.isEmpty;
   }
 
-  /// The stored subtitle id of an inventory row: its `stored-<id>` sync key,
-  /// else the `downloaded_subtitle_id` the server pins on its sidecar URL.
+  /// The stored subtitle id of an inventory row: its documented
+  /// `stored_subtitle_id` (present for downloaded, uploaded and generated
+  /// tracks, even without a URL or sync key), else its `stored-<id>` sync key,
+  /// else the `downloaded_subtitle_id` the server pins on its sidecar URL
+  /// (servers that predate the field).
   static String? storedId(Map<dynamic, dynamic> entry) {
+    final field = entry['stored_subtitle_id'];
+    final fromField = field is num ? field.toInt() : int.tryParse(field?.toString().trim() ?? '');
+    if (fromField != null && fromField > 0) return '$fromField';
     final key = entry['sync_key']?.toString() ?? '';
     if (key.startsWith('stored-') && key.length > 7) return key.substring(7);
     final url = entry['url']?.toString() ?? '';
