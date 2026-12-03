@@ -294,6 +294,24 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   `MediaItem.hidingLibraryGlobalKey` (used by every hidden-library filter: `DataAggregationService`, `DiscoverProvider`)
   hides it with that library (2.50.0, the user's request; personal cards stay, an emptied row goes); Plezilo has no Movies/Series-scoped
   library pages, and a library row's personal card already opens in that library (`source=user_collection&library_id=`).
+- **Library-scoped title pages (`catalog.scope_versions_to_library`, silo-server #5758, Silo Android 801955b20, Silo's
+  Roku app 1c47941 / bc1f5b9):** a title opened inside a library sends that `library_id` on `GET /catalog/items/{id}`
+  and on its `/catalog/series/{id}/seasons[/{n}/episodes]` reads, so a server with the setting on lists only that
+  library's versions. Where titles open in a library: the library grid (`fetchLibraryPagedContent`), its rows
+  (`fetchLibraryHubs`) and their Explore all pages (`fetchMoreHubItemsPage('library:…')`) except a `section_type:
+  collection` row's (its titles may be in other libraries), and a Home row or Continue Watching section whose section
+  names one `library_id`. Home's own row pages, collection pages, search, For You and card menus send none. The card
+  carries it in raw `SiloLibraryScope.openLibraryKey` (`_openingIn`; `mediaDetailNavigationTargetFor` copies it onto the
+  series/season stub of an episode card); `MediaDetailScreen` opens `SiloClient.openLibraryScope(id, library)` before
+  its first read and closes it on dispose (every Silo page registers, a null library included, so an unscoped page on
+  top of a scoped one of the same title reads unscoped). `SiloLibraryScopes` (`silo_library_scope.dart`) resolves a
+  read's library: the id's newest page, else the scoped title it joined (seasons, episodes and the `play_content_id`
+  read under it). `_detailRows`/`_detailFetches` are keyed by id + library; `_cachedGet` keys carry the query. The watch
+  state is never narrowed by the server, so `fetchVersionMenu` and Auto in `_selectVersionIndex` offer only the files
+  the scoped item read (movie) or episode list (episode) listed (`SiloLibraryScope.narrowVersions`; every file when none
+  of them can start or before the read lands; indexes stay the watch state's). Play straight from a row (Continue
+  Watching, episode Play action) is not narrowed: Plezilo's player reads no item detail. Tests:
+  `test/services/silo/silo_library_scope_test.dart`.
 - **Show Next Up (Silo Android #994):** Plezilo's Play Next prompt opens at the end of the stream for every backend
   (never at a credits marker; an end-reaching credits range's skip button offers the next episode). For a Silo
   **episode** only, `VideoPlayerScreenState._loadSiloNextUpPrompt` reads `SiloClient.nextUpPromptSeconds()` (`GET

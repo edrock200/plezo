@@ -73,6 +73,7 @@ import 'silo_version_selector.dart';
 import 'silo_calendar.dart';
 import 'silo_playback_caps.dart';
 import 'silo_letter_index.dart';
+import 'silo_library_scope.dart';
 import 'silo_series_track_choices.dart';
 import 'silo_requests.dart';
 import 'silo_memberships.dart';
@@ -602,8 +603,12 @@ class SiloClient
     required int limit,
     String? libraryId,
     String? libraryTitle,
+    String? openInLibrary,
   }) {
-    final items = SiloMappers.items(page.items, _ctx, libraryId: libraryId, libraryTitle: libraryTitle);
+    final items = _openingIn(
+      SiloMappers.items(page.items, _ctx, libraryId: libraryId, libraryTitle: libraryTitle),
+      openInLibrary,
+    );
     final total = page.total ?? (page.hasMore ? offset + page.items.length + 1 : offset + page.items.length);
     return LibraryPage(items: items, totalCount: total, offset: offset);
   }
@@ -757,8 +762,40 @@ class SiloClient
       limit: query.limit,
       libraryId: libraryId,
       libraryTitle: _libraryTitles[libraryId],
+      // A library page opens its titles in that library.
+      openInLibrary: libraryId,
     );
   }
+
+  /// [items] with each title opening its detail page in [libraryId]
+  /// ([SiloLibraryScope.openIn]); collections and box sets open as before.
+  /// Unchanged when [libraryId] is null.
+  static List<MediaItem> _openingIn(List<MediaItem> items, String? libraryId) {
+    if (libraryId == null || libraryId.isEmpty) return items;
+    return [
+      for (final item in items) item.kind == MediaKind.collection ? item : SiloLibraryScope.openIn(item, libraryId),
+    ];
+  }
+
+  /// The one library a Home or library section's filter names
+  /// (`library_id`, silo-server #5758), or null: a row over several
+  /// libraries or none, and servers before #5758.
+  static String? _sectionLibrary(Map<String, dynamic> section) {
+    final value = section['library_id']?.toString();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// Whether a library section shows a collection's titles
+  /// (`section_type: collection`): they may be in other libraries, so its
+  /// cards and its row page open them in no library (Silo's Roku app
+  /// bc1f5b9, silo-server #5554).
+  static bool _isCollectionTitlesRow(Map<String, dynamic> section) =>
+      section['section_type']?.toString().toLowerCase() == 'collection';
+
+  /// Library hub ids ([fetchLibraryHubs]) of collection sections
+  /// ([_isCollectionTitlesRow]), whose Explore all page opens titles in no
+  /// library.
+  final Set<String> _collectionTitlesHubs = {};
 
   // ---------------------------------------------------------------------------
   // Personal lists (For You: Favorites, Watchlist)
@@ -953,25 +990,58 @@ class SiloClient
   static const _maxDetailRows = 16;
   static const _detailRowFreshness = Duration(minutes: 10);
 
-  /// Fetch an item's detail document, sharing one in-flight request per id.
-  /// [fresh] never joins a request already in flight: it may have left before
-  /// a write the caller needs to see (a playback stop).
+  /// The title pages open on this client and the library each opened in
+  /// ([SiloLibraryScope]): their item, season and episode reads carry that
+  /// `library_id`.
+  @override
+  final SiloLibraryScopes _libraryScopes = SiloLibraryScopes();
+
+  /// Open [id]'s detail page in [libraryId] (null: no library) until the
+  /// handle is closed: while it is open, reads of the title, its seasons and
+  /// its episodes send `library_id`, so a server with
+  /// `catalog.scope_versions_to_library` on lists only that library's
+  /// versions, and the Version menu and Auto offer only those files.
+  SiloLibraryScopeHandle openLibraryScope(String id, String? libraryId) => _libraryScopes.open(id, libraryId);
+
+  /// The library [id]'s reads are sent with, or null ([openLibraryScope]).
+  @visibleForTesting
+  String? libraryScopeFor(String id) => _libraryScopes.libraryFor(id);
+
+  /// [_detailRows] / [_detailFetches] key: one row per id and library.
+  static String _detailKey(String id, String? libraryId) => libraryId == null ? id : '$id\u0000$libraryId';
+
+  /// Fetch an item's detail document, sharing one in-flight request per id
+  /// and library. [fresh] never joins a request already in flight: it may
+  /// have left before a write the caller needs to see (a playback stop).
+  ///
+  /// While [id] has a library scope the read sends its `library_id`
+  /// ([openLibraryScope]); the cache key carries it (the query is part of the
+  /// key), so a scoped and an unscoped read never answer for each other.
   Future<Map<String, dynamic>?> _itemDetail(String id, {bool fresh = false}) {
-    final pending = fresh ? null : _detailFetches[id];
+    final libraryId = _libraryScopes.libraryFor(id);
+    final key = _detailKey(id, libraryId);
+    final pending = fresh ? null : _detailFetches[key];
     if (pending != null) return pending;
-    final future = _cachedGet('/api/v2/catalog/items/${_seg(id)}', query: {'image_size': 'large'}).then((data) {
-      _detailRows.remove(id);
+    final query = {'image_size': 'large', 'library_id': ?libraryId};
+    final future = _cachedGet('/api/v2/catalog/items/${_seg(id)}', query: query).then((data) {
+      _detailRows.remove(key);
       if (data != null) {
-        _detailRows[id] = (fetchedAt: DateTime.now(), data: data);
+        _detailRows[key] = (fetchedAt: DateTime.now(), data: data);
         while (_detailRows.length > _maxDetailRows) {
           _detailRows.remove(_detailRows.keys.first);
+        }
+        if (libraryId != null) {
+          _libraryScopes.recordFiles(id, libraryId, SiloLibraryScope.fileIdsOf(data));
+          // A series' next-up episode is read next; it follows the series.
+          final playId = data['play_content_id']?.toString();
+          if (playId != null && playId != id) _libraryScopes.join(id, [playId]);
         }
       }
       return data;
     });
-    _detailFetches[id] = future;
+    _detailFetches[key] = future;
     return future.whenComplete(() {
-      if (identical(_detailFetches[id], future)) _detailFetches.remove(id);
+      if (identical(_detailFetches[key], future)) _detailFetches.remove(key);
     });
   }
 
@@ -984,7 +1054,7 @@ class SiloClient
         id.startsWith(SiloMappers.boxSetPrefix)) {
       return null;
     }
-    final row = _detailRows[id];
+    final row = _detailRows[_detailKey(id, _libraryScopes.libraryFor(id))];
     if (row != null && DateTime.now().difference(row.fetchedAt) < _detailRowFreshness) return row.data;
     try {
       return await _itemDetail(id);
@@ -1088,9 +1158,10 @@ class SiloClient
   }
 
   Future<List<MediaItem>> _fetchSeasons(String seriesId) async {
+    final libraryId = _libraryScopes.libraryFor(seriesId);
     final seriesData = await _cachedGet(
       '/api/v2/catalog/series/${_seg(seriesId)}/seasons',
-      query: {'image_size': _imageSize, 'include_artwork': 'true'},
+      query: {'image_size': _imageSize, 'include_artwork': 'true', 'library_id': ?libraryId},
     );
     final seasons = <MediaItem>[];
     for (final json in _itemsOf(seriesData)) {
@@ -1104,6 +1175,7 @@ class SiloClient
       final mapped = SiloMappers.item({...json, 'type': 'season', 'content_id': id, 'series_id': seriesId}, _ctx);
       if (mapped != null) seasons.add(mapped);
     }
+    if (libraryId != null) _libraryScopes.join(seriesId, [for (final season in seasons) season.id]);
     return seasons;
   }
 
@@ -1119,13 +1191,27 @@ class SiloClient
   Future<List<MediaItem>> _fetchEpisodes(String seriesId, int seasonNumber, {required String seasonId}) async {
     // Read beside the list; it never throws, so the list's own error stands.
     final labelsFuture = _seriesEpisodeLabels(seriesId);
+    // A season page opened in a library, else its series' scope.
+    final libraryId = _libraryScopes.libraryForFirst([seasonId, seriesId]);
     final data = await _cachedGet(
       '/api/v2/catalog/series/${_seg(seriesId)}/seasons/$seasonNumber/episodes',
-      query: {'image_size': _imageSize},
+      query: {'image_size': _imageSize, 'library_id': ?libraryId},
     );
     final seriesLabels = await labelsFuture;
+    final rows = _itemsOf(data);
+    if (libraryId != null) {
+      final scopedBy = _libraryScopes.libraryFor(seasonId) != null ? seasonId : seriesId;
+      String? idOf(Map<String, dynamic> json) => (json['content_id'] ?? json['id'])?.toString();
+      _libraryScopes.join(scopedBy, [for (final json in rows) ?idOf(json)]);
+      // An episode's files in this library: its Version menu and Auto offer
+      // only these.
+      for (final json in rows) {
+        final id = idOf(json);
+        if (id != null && id.isNotEmpty) _libraryScopes.recordFiles(id, libraryId, SiloLibraryScope.fileIdsOf(json));
+      }
+    }
     return SiloMappers.items(
-      _itemsOf(data).map(
+      rows.map(
         (json) => {
           ...json,
           'type': 'episode',
@@ -1857,12 +1943,11 @@ class SiloClient
     required List<Map<String, dynamic>> rows,
     required int limit,
     String? libraryId,
+    String? openInLibrary,
   }) {
-    final items = SiloMappers.items(
-      rows.take(limit),
-      _ctx,
-      libraryId: libraryId,
-      libraryTitle: _libraryTitles[libraryId],
+    final items = _openingIn(
+      SiloMappers.items(rows.take(limit), _ctx, libraryId: libraryId, libraryTitle: _libraryTitles[libraryId]),
+      openInLibrary,
     );
     final total = (section['total_count'] as num?)?.toInt() ?? rows.length;
     // A row with cards opens its full page, as in Silo's apps: rows are capped
@@ -1888,9 +1973,13 @@ class SiloClient
     final read = await _homeRead();
     final perSection = await Future.wait([
       for (final section in read.sections.where((s) => s['section_type'] == 'continue_watching'))
-        _continueWatchingRows(section, count, read),
+        _continueWatchingRows(
+          section,
+          count,
+          read,
+        ).then((rows) => _openingIn(SiloMappers.items(rows, _ctx), _sectionLibrary(section))),
     ]);
-    final items = continueWatchingInServerOrder([for (final rows in perSection) ...SiloMappers.items(rows, _ctx)]);
+    final items = continueWatchingInServerOrder([for (final items in perSection) ...items]);
     // Silo's Continue Watching cards carry no library (`CatalogItem` has no
     // `library_id`), so a hidden library's cards are found through that
     // library's own Continue Watching section and left out by content id.
@@ -2027,11 +2116,16 @@ class SiloClient
               ),
             )
           else if (includePlaybackHubs || !_playbackSectionTypes.contains(section['section_type']))
-            _sectionItems(
-              section,
-              '/api/v2/home/sections/${_seg(sectionId)}/items',
-              read: read,
-            ).then((rows) => _hub(id: 'home:$sectionId', section: section, rows: rows, limit: limit)),
+            _sectionItems(section, '/api/v2/home/sections/${_seg(sectionId)}/items', read: read).then(
+              (rows) => _hub(
+                id: 'home:$sectionId',
+                section: section,
+                rows: rows,
+                limit: limit,
+                // A row filtered to one library opens its titles there.
+                openInLibrary: _sectionLibrary(section),
+              ),
+            ),
     ]);
     return hubs.where((hub) => hub.items.isNotEmpty).toList();
   }
@@ -2163,12 +2257,21 @@ class SiloClient
       }
       if (!includePlaybackHubs && _playbackSectionTypes.contains(section['section_type'])) continue;
       final rows = await _sectionItems(section, '/api/v2/library/${_seg(libraryId)}/sections/${_seg(sectionId)}/items');
+      final hubId = 'library:$libraryId:$sectionId';
+      final collectionTitles = _isCollectionTitlesRow(section);
+      if (collectionTitles) {
+        _collectionTitlesHubs.add(hubId);
+      } else {
+        _collectionTitlesHubs.remove(hubId);
+      }
       final hub = _hub(
-        id: 'library:$libraryId:$sectionId',
+        id: hubId,
         section: section,
         rows: rows,
         limit: limit,
         libraryId: libraryId,
+        // The library's rows open titles in it, except a collection's.
+        openInLibrary: collectionTitles ? null : libraryId,
       );
       if (hub.items.isNotEmpty) hubs.add(hub);
     }
@@ -2448,7 +2551,16 @@ class SiloClient
     final offset = start ?? 0;
     final limit = size ?? 50;
     final page = await _pageAt('/api/v2/catalog', params, offset: offset, limit: limit, abort: abort);
-    return _libraryPage(page, offset: offset, limit: limit, libraryId: params['library_id'] as String?);
+    final libraryId = params['library_id'] as String?;
+    return _libraryPage(
+      page,
+      offset: offset,
+      limit: limit,
+      libraryId: libraryId,
+      // A library row's page opens titles in that library, except a
+      // collection row's; Home's row pages open them in none.
+      openInLibrary: _collectionTitlesHubs.contains(hubId) ? null : libraryId,
+    );
   }
 
   @override

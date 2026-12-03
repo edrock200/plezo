@@ -56,6 +56,7 @@ import '../utils/media_image_helper.dart';
 import '../utils/media_quality_labels.dart';
 import '../services/plex_client.dart';
 import '../services/silo/silo_client.dart';
+import '../services/silo/silo_library_scope.dart';
 import '../services/silo/silo_memberships.dart';
 import '../media/media_server_client.dart';
 import '../services/media_list_playback_launcher.dart';
@@ -1070,6 +1071,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _tvDetailInfoFocusNode = FocusNode(debugLabel: 'tv_detail_info');
     _infoRowsFocusNode = FocusNode(debugLabel: 'info_rows');
     _libraryContentSubscription = LibraryContentNotifier().stream.listen(_onLibraryContentChanged);
+    _openSiloLibraryScope();
     _loadFullMetadata();
     unawaited(_listenForPlaybackVersionChanges());
     _initWatchlistState();
@@ -1305,8 +1307,25 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
   }
 
+  /// A Silo title picked inside one library (its page, a row of it, or a
+  /// Home row filtered to it) reads its item, seasons and episodes with that
+  /// `library_id` while this page shows, so a server that scopes versions to
+  /// the library lists only that library's ([SiloLibraryScope]). Every other
+  /// Silo page registers too, with no library, so a scoped page of the same
+  /// title below it does not narrow this one's reads. Opened before the
+  /// first read; other backends are untouched.
+  SiloLibraryScopeHandle? _siloLibraryScope;
+
+  void _openSiloLibraryScope() {
+    if (widget.isOffline) return;
+    final client = _getMediaClientForMetadata(context);
+    if (client is! SiloClient) return;
+    _siloLibraryScope = client.openLibraryScope(widget.metadata.id, SiloLibraryScope.openLibraryOf(widget.metadata));
+  }
+
   @override
   void dispose() {
+    _siloLibraryScope?.close();
     _libraryContentSubscription?.cancel();
     unawaited(_communityRatingsSubscription?.cancel());
     for (final source in _watchlistListenedSources) {

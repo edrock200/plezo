@@ -18,6 +18,7 @@ import '../screens/main_screen.dart';
 import '../screens/media_detail_screen.dart';
 import '../screens/playlist/playlist_detail_screen.dart';
 import '../services/settings_service.dart';
+import '../services/silo/silo_library_scope.dart';
 import '../utils/global_key_utils.dart';
 import 'catalog_navigation_helper.dart';
 import 'dialogs.dart';
@@ -55,21 +56,27 @@ class MediaDetailNavigationTarget {
 }
 
 MediaDetailNavigationTarget mediaDetailNavigationTargetFor(MediaItem item, {MediaItem? metadataOverride}) {
+  // A Silo card picked inside one library opens its series or season page
+  // in that library too (Silo Android 801955b20: an episode card opens the
+  // series at that episode, in the row's library).
+  MediaItem stub(MediaItem parent) => SiloLibraryScope.openIn(parent, SiloLibraryScope.openLibraryOf(item));
   if (item.isEpisode && item.grandparentId != null) {
     return MediaDetailNavigationTarget(
       metadata:
           metadataOverride ??
-          MediaItem(
-            id: item.grandparentId!,
-            backend: item.backend,
-            kind: MediaKind.show,
-            title: item.grandparentTitle ?? item.displayTitle,
-            thumbPath: item.grandparentThumbPath,
-            artPath: item.grandparentArtPath,
-            libraryId: item.libraryId,
-            libraryTitle: item.libraryTitle,
-            serverId: item.serverId,
-            serverName: item.serverName,
+          stub(
+            MediaItem(
+              id: item.grandparentId!,
+              backend: item.backend,
+              kind: MediaKind.show,
+              title: item.grandparentTitle ?? item.displayTitle,
+              thumbPath: item.grandparentThumbPath,
+              artPath: item.grandparentArtPath,
+              libraryId: item.libraryId,
+              libraryTitle: item.libraryTitle,
+              serverId: item.serverId,
+              serverName: item.serverName,
+            ),
           ),
       initialSeasonIndex: item.parentIndex,
       initialSeasonId: item.parentId,
@@ -81,18 +88,20 @@ MediaDetailNavigationTarget mediaDetailNavigationTargetFor(MediaItem item, {Medi
     return MediaDetailNavigationTarget(
       metadata:
           metadataOverride ??
-          MediaItem(
-            id: item.parentId!,
-            backend: item.backend,
-            kind: MediaKind.season,
-            title: item.parentTitle ?? t.common.seasonNumber(number: item.parentIndex ?? ''),
-            index: item.parentIndex,
-            thumbPath: item.parentThumbPath,
-            parentId: item.grandparentId,
-            libraryId: item.libraryId,
-            libraryTitle: item.libraryTitle,
-            serverId: item.serverId,
-            serverName: item.serverName,
+          stub(
+            MediaItem(
+              id: item.parentId!,
+              backend: item.backend,
+              kind: MediaKind.season,
+              title: item.parentTitle ?? t.common.seasonNumber(number: item.parentIndex ?? ''),
+              index: item.parentIndex,
+              thumbPath: item.parentThumbPath,
+              parentId: item.grandparentId,
+              libraryId: item.libraryId,
+              libraryTitle: item.libraryTitle,
+              serverId: item.serverId,
+              serverName: item.serverName,
+            ),
           ),
       initialEpisodeId: item.id,
     );
@@ -102,17 +111,19 @@ MediaDetailNavigationTarget mediaDetailNavigationTargetFor(MediaItem item, {Medi
     return MediaDetailNavigationTarget(
       metadata:
           metadataOverride ??
-          MediaItem(
-            id: item.parentId!,
-            backend: item.backend,
-            kind: MediaKind.show,
-            title: item.grandparentTitle ?? item.parentTitle ?? item.displayTitle,
-            thumbPath: item.grandparentThumbPath ?? item.parentThumbPath,
-            artPath: item.grandparentArtPath,
-            libraryId: item.libraryId,
-            libraryTitle: item.libraryTitle,
-            serverId: item.serverId,
-            serverName: item.serverName,
+          stub(
+            MediaItem(
+              id: item.parentId!,
+              backend: item.backend,
+              kind: MediaKind.show,
+              title: item.grandparentTitle ?? item.parentTitle ?? item.displayTitle,
+              thumbPath: item.grandparentThumbPath ?? item.parentThumbPath,
+              artPath: item.grandparentArtPath,
+              libraryId: item.libraryId,
+              libraryTitle: item.libraryTitle,
+              serverId: item.serverId,
+              serverName: item.serverName,
+            ),
           ),
       initialSeasonIndex: item.index,
       initialSeasonId: item.id,

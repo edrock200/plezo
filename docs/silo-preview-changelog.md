@@ -2,6 +2,8 @@
 
 What changed in each preview (Android, and Windows and macOS where the release has them), in plain language. Each `## silo-preview-…` section is copied onto the GitHub release page with that tag by `.github/workflows/silo-release-notes.yml` whenever this file changes. Write the next preview's notes under `## Next preview
 
+- **Silo: titles opened inside a library list that library's versions:** when your Silo server is set to show each library's own versions only, a title opened from a library page, one of its rows, or a Home row for a single library (such as "Recently Added in Movies 4K") now lists just that library's versions, and Play from its page picks among them too. Episode cards from such a row open the series in that library. *(please test with a server where "Show versions from all libraries" is off)*
+
 ## silo-preview-2.77.0
 
 Released 2026-12-02. Android and Windows.

@@ -106,6 +106,9 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
 
   static String _watchPath(String id) => SiloApiCache.watchEndpoint(id);
 
+  /// Title pages opened in a library ([SiloClient.openLibraryScope]).
+  SiloLibraryScopes get _libraryScopes;
+
   // Series-wide track memory, implemented in `silo_client_track_prefs.dart`.
   SiloSeriesTrackChoices get _trackChoices;
   int? _seriesStartAudio({
@@ -431,6 +434,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     final versionIndex = _selectVersionIndex(
       versions,
       watch,
+      itemId: metadata.id,
       requestedIndex: options.selectedMediaIndex,
       requestedFileId: options.selectedMediaSourceId ?? extraFileId,
       preferredSignature: options.preferredVersionSignature,
@@ -1066,6 +1070,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     final index = _selectVersionIndex(
       versions,
       watch,
+      itemId: itemId,
       requestedIndex: mediaIndex,
       requestedFileId: mediaSourceId,
       preferredSignature: preferredVersionSignature,
@@ -1077,10 +1082,13 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
   /// The version to play: the caller's (file id, signature, or an index
   /// other than the default 0), else Version Auto inside the last-played
   /// edition for [qualityPreset] ([SiloVersionSelector], Silo Android #899),
-  /// so plain Play starts the file the item page shows.
+  /// so plain Play starts the file the item page shows. On a page opened in
+  /// a library, Auto chooses among that library's files only
+  /// ([SiloLibraryScope.narrowVersions]), as the page's Version menu does.
   int _selectVersionIndex(
     List<Map<String, dynamic>> versions,
     Map<String, dynamic>? watch, {
+    required String itemId,
     required int requestedIndex,
     String? requestedFileId,
     String? preferredSignature,
@@ -1096,19 +1104,30 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
         preferredSignature: preferredSignature,
       );
     }
+    final offered = SiloLibraryScope.narrowVersions(versions, _libraryScopes.fileIdsFor(itemId));
     final index = SiloVersionSelector.selectForWatch(
       watch,
-      versions,
+      offered,
       capRank: SiloVersionSelector.capRank(qualityPreset),
     );
-    return index < 0 ? 0 : index;
+    if (index < 0) return 0;
+    if (identical(offered, versions)) return index;
+    // Back to the watch state's own order: every caller indexes that list.
+    final picked = versions.indexOf(offered[index]);
+    return picked < 0 ? 0 : picked;
   }
 
   /// The edition and version choices of [item] for the Play Version menu,
   /// from its watch detail (network, then cache). Null when it has no files.
+  /// On a page opened in a library it offers only the files the page's
+  /// scoped reads listed ([SiloLibraryScope.narrowVersions]); the watch
+  /// state itself is never narrowed by the server.
   Future<SiloVersionMenu?> fetchVersionMenu(MediaItem item, {TranscodeQualityPreset? qualityPreset}) async {
     final watch = await _watchDetail(item.id);
-    final versions = SiloMappers.watchVersions(watch);
+    final versions = SiloLibraryScope.narrowVersions(
+      SiloMappers.watchVersions(watch),
+      _libraryScopes.fileIdsFor(item.id),
+    );
     if (versions.isEmpty) return null;
     return SiloVersionMenu.fromWatch(watch, versions, capRank: SiloVersionSelector.capRank(qualityPreset));
   }
