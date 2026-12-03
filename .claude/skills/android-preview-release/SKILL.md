@@ -109,6 +109,10 @@ description: Build, publish and verify Plezilo's Android preview APKs (the Silo-
   build job's `tag` output ("Skip output 'tag' since it may contain secret"), so publishing failed with
   "GitHub Releases requires a tag". Never put a common word in a secret a job reads; the alias now comes
   from `vars.ANDROID_KEY_ALIAS || 'preview'`. Search a failed build's log for `Skip output`.
+- **2.78.0:** the change log's intro sentence mentions `` `## Next preview` ``, so a text replace of
+  `## Next preview` put 2.77.0's heading into the intro and 2.78.0 shipped 2.77.0's notes (also on Discord).
+  Rename the section by matching the heading line exactly (`^## Next preview$`), then check with
+  `grep -n '^## ' docs/silo-preview-changelog.md | head -3` before a `[release-apk]` push.
 - **2.77.0 (first build):** GitHub's Windows runners moved the workspace from `C:` to `D:`; the restored
   native-deps cache (CMake FetchContent sub-builds) failed with "CMakeCache.txt directory ... is different".
   The cache key now carries the drive. Job logs are readable with `gh api repos/<o>/<r>/actions/jobs/<id>/logs`.
