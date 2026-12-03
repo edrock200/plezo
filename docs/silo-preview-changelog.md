@@ -1,14 +1,18 @@
 # Plezilo (Plezy with Silo) — preview change log
 
-What changed in each preview (Android, and Windows and macOS where the release has them), in plain language. Each `## silo-preview-…` section is copied onto the GitHub release page with that tag by `.github/workflows/silo-release-notes.yml` whenever this file changes. Write the next preview's notes under `## Next preview
+What changed in each preview (Android, and Windows and macOS where the release has them), in plain language. Each `## silo-preview-…` section is copied onto the GitHub release page with that tag by `.github/workflows/silo-release-notes.yml` whenever this file changes. Write the next preview's notes under `## Next preview` before pushing its `[release-apk]` commit; the build puts them on the new release, and the next edit of this file should rename the heading to the new tag.
+
+## Next preview
+
+## silo-preview-2.78.0
+
+Released 2026-12-03. Android and Windows.
 
 - **Silo: titles opened inside a library list that library's versions:** when your Silo server is set to show each library's own versions only, a title opened from a library page, one of its rows, or a Home row for a single library (such as "Recently Added in Movies 4K") now lists just that library's versions, and Play from its page picks among them too. Episode cards from such a row open the series in that library. *(please test with a server where "Show versions from all libraries" is off)*
 
 ## silo-preview-2.77.0
 
 Released 2026-12-02. Android and Windows.
-
-## Next preview
 
 - **Silo: jumping far ahead in a remuxed or converted stream:** when Silo builds a stream as you watch (a copy of the file, or a conversion that is still running), seeking past what it has made so far used to stall or snap back. Plezilo now asks Silo to restart that stream at the spot you picked, within the same playback session, and plays on from there. A server that can't do that gets a fresh start at that spot instead. *(please test with your server)*
 - **Silo downloads wait for a free slot:** Silo lets an account download only a few files at once (3 unless the server says otherwise). A download that hits that limit no longer fails after a few tries: it stays in the queue saying *Waiting for a free download slot* and starts as soon as a slot frees up.
