@@ -2164,8 +2164,9 @@ void main() {
       'versions': [
         {'file_id': '1', 'resolution': '2160p', 'edition_key': 'theatrical', 'edition_raw': 'Theatrical'},
         {'file_id': '2', 'resolution': '1080p', 'edition_key': 'theatrical', 'edition_raw': 'Theatrical'},
-        {'file_id': '3', 'resolution': '720p', 'edition_key': 'extended', 'edition_raw': 'Extended'},
+        // Server order: the cut's 4K file before its 720p one (Auto keeps the list's order, Silo Android #1133).
         {'file_id': '4', 'resolution': '2160p', 'edition_key': 'extended', 'edition_raw': 'Extended'},
+        {'file_id': '3', 'resolution': '720p', 'edition_key': 'extended', 'edition_raw': 'Extended'},
       ],
     };
 
@@ -2198,7 +2199,7 @@ void main() {
 
     final movie = MediaItem.silo(id: 'movie:ed', kind: MediaKind.movie, serverId: 'srv-1');
 
-    test('plain Play starts the last-played edition\'s best file for the quality', () async {
+    test('plain Play starts the last-played edition\'s first allowed file for the quality', () async {
       final starts = <String>[];
       final c = editionClient((body) => starts.add(body['file_id'] as String));
       await c.getPlaybackInitialization(PlaybackInitializationOptions(metadata: movie, selectedMediaIndex: 0));
@@ -2214,7 +2215,75 @@ void main() {
 
       // The page reads the same file from the cached watch detail.
       final shown = await c.fetchCachedMediaSourceInfo('movie:ed', qualityPreset: TranscodeQualityPreset.p1080_8mbps);
-      expect(shown?.mediaIndex, 2);
+      expect(shown?.mediaIndex, 3);
+    });
+
+    test('with nothing played plain Play opens the first edition in server order', () async {
+      final starts = <String>[];
+      final fresh = {
+        ...watch,
+        'user_data': {'position_seconds': 0},
+        'playback_variants': [
+          {
+            'variant_id': 'extended',
+            'edition_key': 'extended',
+            'parts': [
+              {
+                'part_index': 1,
+                'versions': [
+                  {'file_id': '4', 'resolution': '2160p'},
+                  {'file_id': '3', 'resolution': '720p'},
+                ],
+              },
+            ],
+          },
+          {
+            'variant_id': 'theatrical',
+            'edition_key': 'theatrical',
+            'parts': [
+              {
+                'part_index': 1,
+                'versions': [
+                  {'file_id': '1', 'resolution': '2160p'},
+                  {'file_id': '2', 'resolution': '1080p'},
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      final c = client((request) async {
+        final path = Uri.decodeComponent(request.url.path);
+        if (path.endsWith('/watch/movie:ed')) return _json(fresh);
+        if (path.endsWith('/playback/capabilities')) {
+          return _json({
+            'state': 'available',
+            'allowed': true,
+            'installation_id': 'inst-1',
+            'protocol_versions': [3],
+            'features': ['sequenced_progress_v1'],
+          });
+        }
+        if (path.endsWith('/playback/start')) {
+          starts.add((jsonDecode(request.body) as Map<String, dynamic>)['file_id'] as String);
+          return _json({
+            'protocol_version': 3,
+            'outcome': 'playable',
+            'session_id': 'sess-ed',
+            'playback_plan': {
+              'delivery': 'original_http',
+              'stream': {'url': '/api/v2/stream/sess-ed?st=sig'},
+            },
+          }, 201);
+        }
+        return _json({}, 404);
+      });
+      // playback_variants lists Extended first: it opens although Theatrical comes first in versions.
+      await c.getPlaybackInitialization(PlaybackInitializationOptions(metadata: movie, selectedMediaIndex: 0));
+      expect(starts, ['4']);
+      final menu = (await c.fetchVersionMenu(movie))!;
+      expect(menu.editions.map((e) => e.id), ['extended', 'theatrical']);
+      expect(menu.current.id, 'extended');
     });
 
     test('a named file, a signature or a non-default index is honoured as before', () async {

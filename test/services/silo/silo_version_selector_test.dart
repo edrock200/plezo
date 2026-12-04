@@ -2,9 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/services/silo/silo_version_selector.dart';
 
-/// Ports of silo-android `DetailVersionSelectorTest` (#899): Edition picks the
-/// cut, Version Auto the best file in it for the quality preference; with no
-/// history the cut is picked by name first (#996).
+/// Ports of silo-android `DetailVersionSelectorTest` (#899, #1133): Edition
+/// picks the cut, Version Auto a file in it for the quality preference; both
+/// follow the server's order (no history opens the first edition, Auto takes
+/// the first file the preference allows).
 Map<String, dynamic> _file(
   int id, {
   String? resolution,
@@ -28,11 +29,20 @@ Map<String, dynamic> _file(
 };
 
 void main() {
-  // The issue's example: Theatrical in 4K and 1080p, Extended in 1080p only.
+  // Server-ordered versions: Theatrical in 4K and 1080p, then Extended in 1080p only.
   final theatrical4k = _file(1, resolution: '2160p', raw: 'Theatrical', key: 'theatrical');
   final theatrical1080 = _file(2, resolution: '1080p', raw: 'Theatrical', key: 'theatrical');
   final extended1080 = _file(3, resolution: '1080p', raw: 'Extended', key: 'extended');
-  final versions = [extended1080, theatrical1080, theatrical4k];
+  final versions = [theatrical4k, theatrical1080, extended1080];
+
+  Map<String, dynamic> variant(String key, List<Map<String, dynamic>> files) => {
+    'variant_id': key,
+    'edition_key': key,
+    'edition_raw': files.first['edition_raw'],
+    'parts': [
+      {'part_index': 1, 'versions': files},
+    ],
+  };
 
   // Ranks as Silo's preference strings do: 2160p = 4, 1080p = 3, 720p = 2, 480p = 1, Auto = null.
   int? cap(String? quality) => switch (quality) {
@@ -67,15 +77,16 @@ void main() {
     return index < 0 ? null : list[index]['file_id'] as String;
   }
 
-  test('nothing played opens on the preferred cut with its best file', () {
+  test('nothing played opens on the first edition with its first allowed file', () {
     expect(select(), '1');
+    expect(select(preferredQuality: '1080p'), '2');
   });
 
   test('a picked edition keeps Auto inside it even when another cut is better', () {
     expect(select(editionId: 'extended'), '3');
   });
 
-  test('the last-played edition opens with its best file for the preference', () {
+  test('the last-played edition opens with its first allowed file for the preference', () {
     expect(select(lastFileId: '3'), '3');
     // Last played the Theatrical 1080p file: the cut comes from history, the file from the preference.
     expect(select(lastFileId: '2'), '1');
@@ -98,22 +109,19 @@ void main() {
     );
   });
 
-  test('Auto breaks resolution ties on HDR then file size, not bitrate', () {
-    final sdrBig = _file(1, resolution: '1080p', size: 9000, bitrate: 90000);
-    final hdrSmall = _file(2, resolution: '1080p', hdr: true, size: 1000);
-    final sdrSmall = _file(3, resolution: '1080p', size: 1000, bitrate: 99000);
-    expect(select(files: [sdrBig, sdrSmall, hdrSmall]), '2');
-    expect(select(files: [sdrSmall, sdrBig]), '1');
-    // Equal on everything the server sorts by: list order.
-    expect(
-      select(
-        files: [
-          sdrSmall,
-          _file(1, resolution: '1080p', size: 1000, bitrate: 90000),
-        ],
-      ),
-      '3',
-    );
+  test('Auto keeps the server\'s order within the edition', () {
+    final first = _file(1, resolution: '1080p', size: 1000, bitrate: 1000);
+    final second = _file(2, resolution: '2160p', hdr: true, size: 9000, bitrate: 90000);
+    // No cap: the first file in list order, never re-sorted by resolution, HDR or size.
+    expect(select(files: [first, second], preferredQuality: 'auto'), '1');
+    expect(select(files: [second, first], preferredQuality: 'auto'), '2');
+    // A cap filters in list order to the first file it allows.
+    expect(select(files: [second, first], preferredQuality: '1080p'), '1');
+    // Same resolution: list order, whatever HDR or file size say.
+    final sdrBig = _file(3, resolution: '1080p', size: 9000);
+    final hdrSmall = _file(4, resolution: '1080p', hdr: true, size: 1000);
+    expect(select(files: [sdrBig, hdrSmall]), '3');
+    expect(select(files: [hdrSmall, sdrBig]), '4');
   });
 
   test('an unknown resolution is a last resort', () {
@@ -133,60 +141,50 @@ void main() {
     );
   });
 
-  test('with no history the cut is picked by name, then quality', () {
-    Map<String, dynamic> cut(int id, String? key, String resolution, {bool hdr = false, int size = 1}) =>
-        _file(id, resolution: resolution, hdr: hdr, size: size, key: key, raw: key);
-    // Name first (unnamed or standard, then theatrical, then any other cut), even over better quality.
-    expect(select(files: [cut(1, 'standard', '1080p'), cut(2, 'extended', '2160p', hdr: true)]), '1');
-    expect(select(files: [cut(1, 'theatrical', '1080p'), cut(2, null, '1080p')]), '2');
-    expect(select(files: [cut(1, 'theatrical', '1080p'), cut(2, 'standard edition', '1080p')]), '2');
-    expect(select(files: [cut(1, 'directors_cut', '1080p', size: 9000), cut(2, 'theatrical', '1080p')]), '2');
-    // Among equally named cuts, a file within the cap beats one only above it.
-    expect(select(preferredQuality: '1080p', files: [cut(1, 'imax', '2160p'), cut(2, 'extended', '720p')]), '2');
-    // Above the cap, the closer one wins.
-    expect(select(preferredQuality: '480p', files: [cut(1, 'imax', '2160p'), cut(2, 'extended', '720p')]), '2');
-    // Same resolution: HDR; never file size.
-    expect(select(files: [cut(1, 'extended', '1080p', size: 9000), cut(2, 'directors_cut', '1080p', hdr: true)]), '2');
-    // A full tie keeps server order.
-    expect(select(files: [cut(1, 'extended', '1080p'), cut(2, 'directors_cut', '1080p', size: 9000)]), '1');
-  });
-
-  test('the name classes match Silo Android\'s', () {
-    Map<String, dynamic> cut(int id, String? key, String resolution, {String? raw}) =>
-        _file(id, resolution: resolution, key: key, raw: raw ?? key);
-    // "default", "standard …" and "… standard" are the standard class, whatever the quality of the other cut.
-    expect(select(files: [cut(1, 'extended', '2160p'), cut(2, 'default', '720p')]), '2');
+  test('with no history the cut follows the server\'s edition order', () {
+    final extended4k = _file(2, resolution: '2160p', hdr: true, key: 'extended', raw: 'Extended');
+    final standard1080 = _file(1, resolution: '1080p', key: 'standard', raw: 'Standard');
+    final variants = [
+      variant('standard', [standard1080]),
+      variant('extended', [extended4k]),
+    ];
+    // playback_variants[0] opens even when a later cut has the better file listed first.
+    expect(select(files: [extended4k, standard1080], variants: variants), '1');
+    // Without variants, the first edition to appear in versions opens.
+    expect(select(files: [extended4k, standard1080]), '2');
+    // No name class any more: a theatrical cut listed first opens before the unnamed one.
     expect(
       select(
         files: [
-          cut(1, 'theatrical', '2160p'),
-          cut(2, 'remastered_standard', '720p', raw: 'Remastered Standard'),
+          _file(3, resolution: '720p', key: 'theatrical', raw: 'Theatrical'),
+          _file(4, resolution: '2160p'),
         ],
       ),
-      '2',
+      '3',
     );
-    // The raw name counts too; "theatrical" may sit anywhere in a name.
+    // And no quality comparison between cuts: the first cut opens with a file only above the cap.
     expect(
       select(
+        preferredQuality: '1080p',
         files: [
-          cut(1, 'imax', '2160p'),
-          cut(2, 'cut_a', '720p', raw: 'Original Theatrical Cut'),
+          _file(5, resolution: '2160p', key: 'imax'),
+          _file(6, resolution: '720p', key: 'extended'),
         ],
       ),
-      '2',
+      '5',
     );
-    // "standardized" is not "standard": both are other cuts, so quality decides.
-    expect(select(files: [cut(1, 'standardized', '720p'), cut(2, 'extended', '1080p')]), '2');
-    // Within the best class, quality still decides between two standard cuts.
-    expect(select(preferredQuality: '1080p', files: [cut(1, 'standard', '720p'), cut(2, null, '1080p')]), '2');
   });
 
-  test('history beats the name class', () {
-    final standard4k = _file(1, resolution: '2160p', key: 'standard', raw: 'Standard');
+  test('history beats the server\'s edition order', () {
     final extended1080p = _file(2, resolution: '1080p', key: 'extended', raw: 'Extended');
-    expect(select(files: [standard4k, extended1080p]), '1');
-    expect(select(files: [standard4k, extended1080p], lastFileId: '2'), '2');
-    expect(select(files: [standard4k, extended1080p], lastEditionKey: 'extended'), '2');
+    final standard4k = _file(1, resolution: '2160p', key: 'standard', raw: 'Standard');
+    final variants = [
+      variant('extended', [extended1080p]),
+      variant('standard', [standard4k]),
+    ];
+    expect(select(files: [extended1080p, standard4k], variants: variants), '2');
+    expect(select(files: [extended1080p, standard4k], variants: variants, lastFileId: '1'), '1');
+    expect(select(files: [extended1080p, standard4k], variants: variants, lastEditionKey: 'standard'), '1');
   });
 
   test('a pin wins', () {
@@ -200,9 +198,23 @@ void main() {
     expect(select(editionId: 'theatrical', preferredQuality: '720p'), '2');
     // A preference that names no resolution reads as Auto.
     expect(select(editionId: 'theatrical', preferredQuality: 'high'), '1');
+    // Several files at that closest rank: the first in list order.
+    final hdr1080 = _file(7, resolution: '1080p', hdr: true, size: 9000);
+    final sdr1080 = _file(8, resolution: '1080p', size: 1000);
+    expect(
+      select(
+        preferredQuality: '480p',
+        files: [
+          _file(9, resolution: '2160p'),
+          sdr1080,
+          hdr1080,
+        ],
+      ),
+      '8',
+    );
   });
 
-  test('Auto ranks every presentation of the cut', () {
+  test('Auto looks at every presentation of the cut in server order', () {
     final single4k = _file(20, resolution: '2160p', raw: 'Final Cut', key: 'final_cut');
     final cd1 = _file(11, resolution: '1080p', raw: 'Final Cut', key: 'final_cut', kind: 'multipart_movie', part: 1);
     final cd2 = {...cd1, 'file_id': '12', 'presentation_part_index': 2};
@@ -232,15 +244,17 @@ void main() {
         ],
       },
     ];
-    final files = [cd1, cd2, single4k];
-    // Last played the first CD: the cut's best file wins.
+    final files = [single4k, cd1, cd2];
+    // Last played the first CD: the cut's first server-ordered file wins.
     expect(select(lastFileId: '11', files: files, variants: variants), '20');
+    // Listed the other way round, the CD set comes first and Auto keeps it.
+    expect(select(lastFileId: '11', files: [cd1, cd2, single4k], variants: variants), '11');
     // Stopped in CD2: Resume keeps that part, and Start Over plays CD1.
     expect(select(lastFileId: '12', inProgress: true, files: files, variants: variants), '12');
     expect(SiloVersionSelector.firstPlaybackPart(files, cd2)['file_id'], '11');
-    // One Edition row for the cut, offering both presentations' first parts.
+    // One Edition row for the cut, offering both presentations' first parts in server order.
     final edition = SiloVersionSelector.editions(files, variants).single;
-    expect(edition.versionIndexes.map((i) => files[i]['file_id']), ['11', '20']);
+    expect(edition.versionIndexes.map((i) => files[i]['file_id']), ['20', '11']);
     expect(edition.fileIds, {'11', '12', '20'});
     expect(edition.label, 'Final Cut');
   });
@@ -318,15 +332,41 @@ void main() {
       };
       final menu = SiloVersionMenu.fromWatch(watch, versions)!;
       expect(menu.hasEditionChoices, isTrue);
-      expect(menu.editions.map((e) => e.label), ['Extended', 'Theatrical']);
+      expect(menu.editions.map((e) => e.label), ['Theatrical', 'Extended']);
       expect(menu.current.id, 'extended');
       expect(menu.versions[menu.shownIndex].id, '3');
-      // Picking Theatrical keeps Version on Auto: its best file.
+      // Picking Theatrical keeps Version on Auto: its first file.
       final theatrical = menu.editions.firstWhere((e) => e.id == 'theatrical');
       expect(menu.versions[menu.autoIndex(theatrical)].id, '1');
-      expect(theatrical.versionIndexes.map((i) => menu.versions[i].id), ['2', '1']);
+      expect(theatrical.versionIndexes.map((i) => menu.versions[i].id), ['1', '2']);
       // Plain Play starts the same file the menu shows.
       expect(SiloVersionSelector.selectForWatch(watch, versions), menu.shownIndex);
+    });
+
+    test('with nothing played the menu and plain Play open on playback_variants[0]', () {
+      final extended4k = _file(20, resolution: '2160p', key: 'extended', raw: 'Extended');
+      final standard4k = _file(10, resolution: '2160p', key: 'standard', raw: 'Standard');
+      final standard1080 = _file(11, resolution: '1080p', key: 'standard', raw: 'Standard');
+      final files = [extended4k, standard4k, standard1080];
+      final watch = <String, dynamic>{
+        'versions': files,
+        'playback_variants': [
+          variant('standard', [standard4k, standard1080]),
+          variant('extended', [extended4k]),
+        ],
+      };
+      final capRank = SiloVersionSelector.capRank(TranscodeQualityPreset.p1080_20mbps);
+      final menu = SiloVersionMenu.fromWatch(watch, files, capRank: capRank)!;
+      expect(menu.editions.map((e) => e.id), ['standard', 'extended']);
+      expect(menu.current.id, 'standard');
+      // The 1080p cap passes over the standard cut's 4K file, not the cut.
+      expect(menu.versions[menu.shownIndex].id, '11');
+      expect(SiloVersionSelector.selectForWatch(watch, files, capRank: capRank), menu.shownIndex);
+      // No cap: the standard cut's first file.
+      expect(files[SiloVersionSelector.selectForWatch(watch, files)]['file_id'], '10');
+      // The extended cut has only a 4K file: Auto takes it, above the cap.
+      final extended = menu.editions.firstWhere((e) => e.id == 'extended');
+      expect(menu.versions[menu.autoIndex(extended)].id, '20');
     });
   });
 }

@@ -37,8 +37,11 @@ String? siloEditionLabel(String? raw, String? key) {
 
 /// The file a Silo item page shows and Play starts, ported from Silo's
 /// `DetailVersionSelector` (Silo Android #899, the rule web, Apple and Roku
-/// share). Edition picks the cut; Version Auto picks the best first-part file
-/// within it for the quality preference and never changes the cut.
+/// share). Edition picks the cut; Version Auto picks a first-part file within
+/// it for the quality preference and never changes the cut. Both trust the
+/// server's order (Silo Android #1133, silo-roku #128): with nothing played
+/// the first edition opens, and Auto takes the first file in list order the
+/// preference allows; the client never re-ranks cuts or files.
 ///
 /// Works on the raw watch-detail maps (`versions`, `playback_variants`).
 abstract final class SiloVersionSelector {
@@ -179,79 +182,20 @@ abstract final class SiloVersionSelector {
     return _autoFile(versions, firstParts.isEmpty ? edition.versionIndexes : firstParts, capRank);
   }
 
-  /// Version Auto among [candidates]: the best file at or below [capRank]
-  /// (null is no cap), else the closest above it. A file of unknown
-  /// resolution is picked only when no file's resolution is known.
+  /// Version Auto among [candidates], kept in the server's list order: the
+  /// first file at or below [capRank] (null is no cap), else the first file
+  /// of the lowest rank above it. A file of unknown resolution is picked only
+  /// when no file's resolution is known (then the first file).
   static int _autoFile(List<Map<String, dynamic>> versions, List<int> candidates, int? capRank) {
-    final ordered = _serverOrder(versions, candidates);
     int rank(int i) => resolutionRank(versions[i]['resolution']);
-    final known = ordered.where((i) => rank(i) > 0).toList();
-    if (known.isEmpty) return ordered.first;
+    final known = candidates.where((i) => rank(i) > 0).toList();
+    if (known.isEmpty) return candidates.first;
     if (capRank == null) return known.first;
     for (final i in known) {
       if (rank(i) <= capRank) return i;
     }
     final closest = known.map(rank).reduce((a, b) => a < b ? a : b);
     return known.firstWhere((i) => rank(i) == closest);
-  }
-
-  /// The server's version order: resolution, then HDR before SDR, then the
-  /// larger file; list order otherwise (stable).
-  static List<int> _serverOrder(List<Map<String, dynamic>> versions, List<int> candidates) {
-    int size(int i) => (versions[i]['file_size'] as num?)?.toInt() ?? 0;
-    final list = [...candidates];
-    final position = {for (var p = 0; p < list.length; p++) list[p]: p};
-    list.sort((a, b) {
-      final byRank = resolutionRank(versions[b]['resolution']).compareTo(resolutionRank(versions[a]['resolution']));
-      if (byRank != 0) return byRank;
-      final byHdr = (versions[b]['hdr'] == true ? 1 : 0).compareTo(versions[a]['hdr'] == true ? 1 : 0);
-      if (byHdr != 0) return byHdr;
-      final bySize = size(b).compareTo(size(a));
-      if (bySize != 0) return bySize;
-      return position[a]!.compareTo(position[b]!);
-    });
-    return list;
-  }
-
-  /// 0 for the unnamed or standard edition, 1 for a theatrical one, 2 for any other cut.
-  static int _preference(SiloEdition edition) {
-    final names = [edition.id, ?edition.raw].map((n) => n.trim().toLowerCase()).where((n) => n.isNotEmpty);
-    if (names.isEmpty) return 0;
-    if (names.any((n) => n == 'standard' || n == 'default' || n.startsWith('standard ') || n.endsWith(' standard'))) {
-      return 0;
-    }
-    if (names.any((n) => n.contains('theatrical'))) return 1;
-    return 2;
-  }
-
-  /// The edition a page opens on with no history, chosen by name first (Silo
-  /// Android #996, silo-server #4511): only the cuts in the most preferred
-  /// [_preference] class compete, so a standard cut is never passed over for
-  /// a longer one in better quality. Among those, each cut's Auto file is
-  /// compared by fit (within the cap, above it, unknown), then resolution
-  /// (higher within the cap, lower above it), then HDR, then server order.
-  /// File size is not compared across cuts.
-  static SiloEdition _openingEdition(List<Map<String, dynamic>> versions, List<SiloEdition> editions, int? capRank) {
-    int fit(int rank) => rank == 0 ? 2 : (capRank == null || rank <= capRank ? 0 : 1);
-    final bestClass = editions.map(_preference).reduce((a, b) => a < b ? a : b);
-    final named = editions.where((e) => _preference(e) == bestClass).toList();
-    final candidates = [
-      for (var i = 0; i < named.length; i++)
-        (index: i, edition: named[i], auto: versions[autoIndex(versions, named[i], capRank)]),
-    ];
-    candidates.sort((a, b) {
-      final rankA = resolutionRank(a.auto['resolution']);
-      final rankB = resolutionRank(b.auto['resolution']);
-      final fitA = fit(rankA);
-      final fitB = fit(rankB);
-      if (fitA != fitB) return fitA.compareTo(fitB);
-      final byRank = fitA == 1 ? rankA.compareTo(rankB) : rankB.compareTo(rankA);
-      if (byRank != 0) return byRank;
-      final byHdr = (b.auto['hdr'] == true ? 1 : 0).compareTo(a.auto['hdr'] == true ? 1 : 0);
-      if (byHdr != 0) return byHdr;
-      return a.index.compareTo(b.index);
-    });
-    return candidates.first.edition;
   }
 
   /// The last-played edition: [lastEditionKey] when it names one (a present
@@ -271,14 +215,14 @@ abstract final class SiloVersionSelector {
   }
 
   /// The edition the page shows: [editionId] (the viewer's pick), else the
-  /// last-played one, else the opening edition. Null without versions.
+  /// last-played one, else the first edition in server order (the server's
+  /// recommended cut, Silo Android #1133). Null without versions.
   static SiloEdition? currentEdition({
     required List<Map<String, dynamic>> versions,
     List<Map<String, dynamic>>? variants,
     String? editionId,
     String? lastFileId,
     String? lastEditionKey,
-    int? capRank,
   }) {
     final all = editions(versions, variants);
     if (all.isEmpty) return null;
@@ -287,13 +231,13 @@ abstract final class SiloVersionSelector {
         if (edition.id == editionId) return edition;
       }
     }
-    return _lastPlayedEdition(all, lastFileId, lastEditionKey) ?? _openingEdition(versions, all, capRank);
+    return _lastPlayedEdition(all, lastFileId, lastEditionKey) ?? all.first;
   }
 
   /// The index of the file the page shows and Play starts.
   ///
   /// [pinnedFileId] (an explicit Version pick) wins. Otherwise the edition is
-  /// [currentEdition]'s, and Auto is its best first-part file for [capRank],
+  /// [currentEdition]'s, and Auto is its first-part file for [capRank],
   /// except that while the item has a resume point ([inProgress]) a later
   /// part of a multi-part item the viewer stopped in is kept, so Resume
   /// continues that part. -1 when there are no versions.
@@ -318,7 +262,6 @@ abstract final class SiloVersionSelector {
       editionId: editionId,
       lastFileId: lastFileId,
       lastEditionKey: lastEditionKey,
-      capRank: capRank,
     );
     if (edition == null) return 0;
     final lastIndex = lastFileId == null ? -1 : versions.indexWhere((v) => _id(v) == lastFileId);
@@ -373,7 +316,7 @@ class SiloVersionMenu {
   final List<MediaVersion> versions;
   final List<SiloEdition> editions;
 
-  /// The edition the page shows (last played, else the opening one).
+  /// The edition the page shows (last played, else the server's first).
   final SiloEdition current;
 
   /// The file plain Play starts.
@@ -402,7 +345,6 @@ class SiloVersionMenu {
       variants: variants,
       lastFileId: h.lastFileId,
       lastEditionKey: h.lastEditionKey,
-      capRank: capRank,
     );
     if (current == null) return null;
     final shown = SiloVersionSelector.select(
