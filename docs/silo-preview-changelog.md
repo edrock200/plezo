@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.79.0
+
+Released 2026-12-04. Android and Windows.
+
 - **Silo titles open the way Silo's own apps do:** when a Silo movie comes in several editions and you haven't watched any of them, its page now opens on the edition your server lists first, instead of Plezilo guessing from the names. Within an edition, the automatic version is the first one your server lists that fits your quality setting. The edition you last watched still opens first.
 
 ## silo-preview-2.78.0
