@@ -4568,11 +4568,11 @@ class Translations$liveTv$en {
 	/// en: 'Live TV'
 	String get favoriteChannelsRow => 'Live TV';
 
-	/// en: 'Add to favourites'
-	String get addFavorite => 'Add to favourites';
+	/// en: 'Add to favorites'
+	String get addFavorite => 'Add to favorites';
 
-	/// en: 'Remove from favourites'
-	String get removeFavorite => 'Remove from favourites';
+	/// en: 'Remove from favorites'
+	String get removeFavorite => 'Remove from favorites';
 
 	/// en: 'No guide information'
 	String get noProgramInfo => 'No guide information';
@@ -8133,8 +8133,8 @@ class Translations$iptv$en {
 	/// en: 'Remove this source'
 	String get removeSource => 'Remove this source';
 
-	/// en: 'Remove ${name}? Its channels, guide, favourites, channel changes, watch progress and recordings are deleted from this device.'
-	String removeSourceMessage({required Object name}) => 'Remove ${name}? Its channels, guide, favourites, channel changes, watch progress and recordings are deleted from this device.';
+	/// en: 'Remove ${name}? Its channels, guide, favorites, channel changes, watch progress and recordings are deleted from this device.'
+	String removeSourceMessage({required Object name}) => 'Remove ${name}? Its channels, guide, favorites, channel changes, watch progress and recordings are deleted from this device.';
 
 	/// en: 'Rename'
 	String get renameChannel => 'Rename';
@@ -8235,8 +8235,8 @@ class Translations$iptv$en {
 	/// en: 'Source settings'
 	String get sourceSettings => 'Source settings';
 
-	/// en: 'Favourite Channels on ${source}'
-	String favoriteChannelsRow({required Object source}) => 'Favourite Channels on ${source}';
+	/// en: 'Favorite Channels on ${source}'
+	String favoriteChannelsRow({required Object source}) => 'Favorite Channels on ${source}';
 
 	/// en: 'Channel ${number}'
 	String channelResult({required Object number}) => 'Channel ${number}';
@@ -12192,8 +12192,8 @@ extension on Translations {
 			'liveTv.nextOn' => ({required Object title}) => 'Next: ${title}',
 			'liveTv.catchUpBadge' => 'Catch-up',
 			'liveTv.favoriteChannelsRow' => 'Live TV',
-			'liveTv.addFavorite' => 'Add to favourites',
-			'liveTv.removeFavorite' => 'Remove from favourites',
+			'liveTv.addFavorite' => 'Add to favorites',
+			'liveTv.removeFavorite' => 'Remove from favorites',
 			'liveTv.noProgramInfo' => 'No guide information',
 			'liveTv.playerControls' => 'Player controls',
 			'liveTv.favoritesTabEmpty' => 'No favorite channels yet. On the Channels tab, hold OK on a channel (or tap its star) to add it here.',
@@ -13450,7 +13450,7 @@ extension on Translations {
 			'iptv.refreshNow' => 'Refresh now',
 			'iptv.refreshedAt' => ({required Object what, required Object when}) => '${what} · read ${when}',
 			'iptv.removeSource' => 'Remove this source',
-			'iptv.removeSourceMessage' => ({required Object name}) => 'Remove ${name}? Its channels, guide, favourites, channel changes, watch progress and recordings are deleted from this device.',
+			'iptv.removeSourceMessage' => ({required Object name}) => 'Remove ${name}? Its channels, guide, favorites, channel changes, watch progress and recordings are deleted from this device.',
 			'iptv.renameChannel' => 'Rename',
 			'iptv.renumberChannel' => 'Change number',
 			'iptv.resetChannel' => 'Undo my changes',
@@ -13484,7 +13484,7 @@ extension on Translations {
 			'iptv.addSourceCardSubtitle' => 'Your own M3U playlist or Xtream Codes login, with its guide.',
 			'iptv.addSourceCardSubtitleScoped' => ({required Object name}) => 'Your own M3U playlist or Xtream Codes login. Binds to ${name}.',
 			'iptv.sourceSettings' => 'Source settings',
-			'iptv.favoriteChannelsRow' => ({required Object source}) => 'Favourite Channels on ${source}',
+			'iptv.favoriteChannelsRow' => ({required Object source}) => 'Favorite Channels on ${source}',
 			'iptv.channelResult' => ({required Object number}) => 'Channel ${number}',
 			'iptv.timeshiftPhp' => 'Catch-up through timeshift.php',
 			'iptv.timeshiftPhpHint' => 'Turn on if catch-up does not play: some servers answer only this route',

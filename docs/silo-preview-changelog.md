@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **"Favorites" everywhere:** the star's tooltip, the Home row ("Favorite Channels on …") and the remove-source message now say *favorites*, like the rest of the app.
+
 - **IPTV: a Favorites tab:** Live TV now has a *Favorites* tab next to the guide that lists your favorite channels in the order you saved them. On a TV remote, hold OK (or press Menu) on a channel in the Channels tab to add it to or remove it from your favorites; on a phone or with a mouse, tap its star. A short message confirms each change. Holding OK on the Channels tab didn't do anything before.
 - **IPTV source settings on TV:** the rows at the top of a source's settings (status, *Refresh guide*, *Refresh now*) can be reached with the remote again. While a refresh was running they couldn't take focus, so the list wouldn't scroll back up past *Name*. Choosing a refresh row while one is already running now says so.
 
