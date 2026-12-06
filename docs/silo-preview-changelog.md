@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.83.0
+
+Released 2026-12-06. Android and Windows.
+
 - **"Favorites" everywhere:** the star's tooltip, the Home row ("Favorite Channels on …") and the remove-source message now say *favorites*, like the rest of the app.
 
 ## silo-preview-2.82.0
