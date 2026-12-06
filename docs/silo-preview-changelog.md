@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.80.0
+
+Released 2026-12-06. Android and Windows.
+
 - **Silo: a file that holds several episodes shows as one:** when one video holds two or more episodes (such as S12E15–E16), your Silo server now lists it once, under its first episode. Plezilo shows the whole range on the episode list ("4–5. Title", "S1 E4–E5") with a small "2 episodes" tag, and Play on the series page names the range. When the episodes have their own descriptions, the episode's page shows a tab for each one (E4, E5) to read that episode's title and description; on TV the full-information view lists them one after another. *(needs a Silo server version that lists such files this way; please test with one)*
 
 ## silo-preview-2.79.0
