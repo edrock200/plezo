@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **IPTV: watch two or four channels at once (Android):** the new *Multiview* button on the Live TV screen (also in the player's channel list) splits the screen into two or four boxes. Choose a channel for each box; the box you have selected plays its sound and the others stay muted, so moving between boxes switches the sound. Channel up/down changes the selected box's channel, and the button at the top switches between two and four boxes. A box whose stream drops reconnects on its own. *(Android phones, tablets and TVs; four streams at once need a capable device and a provider that allows several connections)*
+
 ## silo-preview-2.80.0
 
 Released 2026-12-06. Android and Windows.

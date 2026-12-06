@@ -124,6 +124,8 @@ import 'video_player/live_tv_session_args.dart';
 import '../widgets/video_controls/iptv/live_channel_osd.dart';
 import '../services/iptv/iptv_client.dart';
 import '../services/iptv/iptv_recorder.dart';
+import '../services/iptv/multiview/multiview_backend.dart';
+import 'livetv/multiview_screen.dart' show openIptvMultiview;
 import '../services/iptv/iptv_store.dart' show IptvProgramme;
 import 'video_player/live_tv_session_state.dart';
 import 'video_player/tv_background_suspend_policy.dart';

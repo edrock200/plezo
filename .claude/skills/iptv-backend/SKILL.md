@@ -1,6 +1,6 @@
 ---
 name: iptv-backend
-description: How Plezilo's IPTV sources work (MediaBackend.iptv, the sixth backend) — M3U/M3U8 playlists, Xtream Codes logins and XMLTV guides read and stored on the device, Live TV with groups, catch-up, reminders, the IPTV player OSD, Xtream movies and series, local recording — and how to change, test and debug them. Use whenever you touch lib/services/iptv/, IptvConnection, IptvMediaItem, the add-source or source-settings screens, the Live TV Channels tab or group bar, the IPTV live OSD, or when a user reports an IPTV playlist, guide, catch-up, playback or recording problem.
+description: How Plezilo's IPTV sources work (MediaBackend.iptv, the sixth backend) — M3U/M3U8 playlists, Xtream Codes logins and XMLTV guides read and stored on the device, Live TV with groups, catch-up, reminders, the IPTV player OSD, the 2/4-channel multiview, Xtream movies and series, local recording — and how to change, test and debug them. Use whenever you touch lib/services/iptv/, IptvConnection, IptvMediaItem, the add-source or source-settings screens, the Live TV Channels tab or group bar, the IPTV live OSD, or when a user reports an IPTV playlist, guide, catch-up, playback or recording problem.
 ---
 
 # IPTV sources (`MediaBackend.iptv`)
@@ -162,6 +162,28 @@ guide; Left opens it on a channel without an archive (with one, Left/Right seek)
 digits and Channel± keys are taken. Back is untouched. The mini guide offers Watch from start, Record and
 Player controls above the channel list.
 
+### Multiview (2 or 4 channels at once; Android only)
+
+`MultiviewScreen` (`lib/screens/livetv/multiview_screen.dart`) shows two (side by side) or four (2×2) IPTV
+channels. Each box picks its own channel (Select / tap on the focused box / long-press / Menu opens a side
+picker with search and "Remove channel"; Channel± / Page Up/Down step the box through the list). **The box with
+focus plays its sound**, the others run at volume 0; an empty box with focus is silent. Entry points: the Live TV
+app bar's grid button (`canOfferIptvMultiview`: platform supported and an IPTV channel present) and the mini
+guide's "Multiview" button, which stops the player first (`_exitPlayerRoute(stop: true)`) and puts the
+channel in the first box.
+
+The main player owns one native surface, so the multiview has its own players: `MultiviewPlugin.kt`
+(`com.plezy/multiview` + `/events`) runs up to four ExoPlayers, each into a Flutter `SurfaceProducer` texture,
+with the source's headers (`setDefaultRequestProperties`, default UA "Plezilo"), TS flags for live streams, decoder
+fallback, and `setMaxVideoSize` (1080p for two boxes, 720p for four, so adaptive streams pick a smaller
+variant). Audio focus is taken once for all boxes (ExoPlayer's own handling would make them pause each other).
+Errors report the code name only. `MultiviewController` (pure Dart, `MultiviewBackend` is faked in
+`test/services/iptv/multiview_test.dart`) owns the boxes: focus → volumes, layout switches (two keeps boxes 1–2
+and stops 3–4; four restarts 3–4), reconnect with back-off (2, 4, 8, 15 s; gives up after 8 tries with Try
+again). `MultiviewBackend.isSupported` is Android only: Apple, Windows and Linux have no texture player yet
+(the entry points stay hidden there). Log lines: `[iptv] multiview opened|layout|tile N of M tuned|dropped
+<code>|gave up`.
+
 ### Xtream movies and series
 
 Libraries `movies` / `series` (only with `includeVod` and rows present). Categories are the genre filter
@@ -269,6 +291,10 @@ own AUMID/GUID; iOS sets the `UNUserNotificationCenter` delegate in `AppDelegate
   still maps every channel once.
 - 100–300 MB guides on low-RAM TV boxes: designed for it (streaming, batches of 2000/5000 rows, a staging
   swap) but only tested with ~20 MB synthetic guides.
+
+- Multiview on a real TV box: four simultaneous decoders (720p cap) may exceed what a low-end box (Fire TV
+  Stick, older Amlogic) can decode; ExoPlayer then falls back to a software decoder or the box shows "This
+  channel isn't playing". Providers that limit an account to one or two connections refuse the extra boxes.
 
 ## Declined, and why
 

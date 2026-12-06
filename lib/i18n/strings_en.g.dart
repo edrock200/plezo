@@ -4580,6 +4580,45 @@ class Translations$liveTv$en {
 	/// en: 'Player controls'
 	String get playerControls => 'Player controls';
 
+	/// en: 'Multiview'
+	String get multiview => 'Multiview';
+
+	/// en: '2 channels'
+	String get multiviewTwo => '2 channels';
+
+	/// en: '4 channels'
+	String get multiviewFour => '4 channels';
+
+	/// en: 'Choose a channel'
+	String get multiviewChooseChannel => 'Choose a channel';
+
+	/// en: 'Change channel'
+	String get multiviewChangeChannel => 'Change channel';
+
+	/// en: 'Remove channel'
+	String get multiviewRemoveChannel => 'Remove channel';
+
+	/// en: 'Reconnecting…'
+	String get multiviewReconnecting => 'Reconnecting…';
+
+	/// en: 'This channel isn't playing'
+	String get multiviewFailed => 'This channel isn\'t playing';
+
+	/// en: 'Try again'
+	String get multiviewRetry => 'Try again';
+
+	/// en: 'Sound on'
+	String get multiviewSound => 'Sound on';
+
+	/// en: 'Close multiview'
+	String get multiviewClose => 'Close multiview';
+
+	/// en: 'No channels match'
+	String get multiviewNoChannels => 'No channels match';
+
+	/// en: 'Select a box to choose its channel. The box with focus plays its sound.'
+	String get multiviewHint => 'Select a box to choose its channel. The box with focus plays its sound.';
+
 	/// en: 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.'
 	String get recordingStarted => 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.';
 
@@ -12145,6 +12184,19 @@ extension on Translations {
 			'liveTv.removeFavorite' => 'Remove from favourites',
 			'liveTv.noProgramInfo' => 'No guide information',
 			'liveTv.playerControls' => 'Player controls',
+			'liveTv.multiview' => 'Multiview',
+			'liveTv.multiviewTwo' => '2 channels',
+			'liveTv.multiviewFour' => '4 channels',
+			'liveTv.multiviewChooseChannel' => 'Choose a channel',
+			'liveTv.multiviewChangeChannel' => 'Change channel',
+			'liveTv.multiviewRemoveChannel' => 'Remove channel',
+			'liveTv.multiviewReconnecting' => 'Reconnecting…',
+			'liveTv.multiviewFailed' => 'This channel isn\'t playing',
+			'liveTv.multiviewRetry' => 'Try again',
+			'liveTv.multiviewSound' => 'Sound on',
+			'liveTv.multiviewClose' => 'Close multiview',
+			'liveTv.multiviewNoChannels' => 'No channels match',
+			'liveTv.multiviewHint' => 'Select a box to choose its channel. The box with focus plays its sound.',
 			'liveTv.recordingStarted' => 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.',
 			'liveTv.recordingFailedToStart' => 'Couldn\'t start recording',
 			'liveTv.channelNotFound' => ({required Object number}) => 'No channel ${number}',
@@ -12436,6 +12488,8 @@ extension on Translations {
 			'downloads.syncRuleAndDownloadsRemoved' => 'Sync rule and associated downloads removed',
 			'downloads.syncRuleCleanupBusy' => 'Sync rules are currently updating. Try again in a moment.',
 			'downloads.syncRuleCleanupUnavailable' => 'Associated downloads could not be identified safely. Reconnect the server and try again, or remove the rule without deleting downloads.',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.syncedNewEpisodes' => ({required Object count, required Object title}) => 'Synced ${count} new episodes for ${title}',
 			'downloads.activeSyncRules' => 'Sync rules',
 			'downloads.noSyncRules' => 'No sync rules',
@@ -12449,8 +12503,6 @@ extension on Translations {
 			'downloads.syncRuleOffline' => 'Offline',
 			'downloads.syncRuleSignInRequired' => 'Sign in required',
 			'downloads.syncRuleAccessDenied' => 'Access denied',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncRuleNotAvailableForProfile' => 'Not available for current profile',
 			'downloads.syncRuleUnknownServer' => 'Unknown server',
 			'downloads.syncRuleListCreated' => 'Sync rule created',
@@ -12950,6 +13002,8 @@ extension on Translations {
 			'addServer.siloChangeServer' => 'Change server',
 			'addServer.siloCodeSemantics' => ({required Object code}) => 'Sign-in code: ${code}',
 			'addServer.siloQrSemantics' => ({required Object url, required Object code}) => 'Sign-in QR code. Or go to ${url} and enter ${code}.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloProfilePinProtected' => 'PIN protected',
 			'addServer.siloProfileKids' => 'Kids profile',
 			'addServer.siloPasswordChangeTitle' => 'Choose a new password',
@@ -12963,8 +13017,6 @@ extension on Translations {
 			'addServer.siloSavingPassword' => 'Saving…',
 			'addServer.siloSignOut' => 'Sign out',
 			'addServer.siloAddedAsNewProfile' => ({required Object account, required Object profile}) => 'Added ${account} as a new profile, ${profile}, so the account already on this server keeps working. Switch profiles to use it.',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloPasswordChangedTitle' => 'Password changed',
 			'addServer.siloPasswordChangedLead' => 'Your new password is saved, but signing you in didn\'t finish.',
 			'addServer.siloTryingAgain' => 'Trying again…',

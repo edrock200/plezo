@@ -973,6 +973,7 @@ class PlezyActivity : FlutterActivity() {
     flutterEngine.plugins.add(MpvPlayerPlugin())
     flutterEngine.plugins.add(ExoPlayerPlugin())
     flutterEngine.plugins.add(MpvAudioPlayerPlugin())
+    flutterEngine.plugins.add(com.edde746.plezy.iptv.MultiviewPlugin())
     iptvRecordingChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
 
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->

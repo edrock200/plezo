@@ -26,6 +26,7 @@ extension _VideoPlayerLiveOsdMethods on VideoPlayerScreenState {
       onShowControls: () => _chromeController.show(focusPlayPause: true),
       onWatchFromStart: _watchCurrentProgrammeFromStart,
       onRecord: _recordCurrentProgramme,
+      onMultiview: MultiviewBackend.isSupported ? _openIptvMultiview : null,
     )..showBanner();
   }
 
@@ -61,6 +62,22 @@ extension _VideoPlayerLiveOsdMethods on VideoPlayerScreenState {
       nextTitle: title(nn.next),
       nextStart: nn.next?.start,
     );
+  }
+
+  /// Leave the player for the multiview, this channel in its first box. The player stops
+  /// first: the multiview runs its own players.
+  void _openIptvMultiview() {
+    final zapper = _liveZapper;
+    if (zapper == null) return;
+    final channels = List<LiveTvChannel>.of(zapper.channels);
+    final first = zapper.current;
+    final navigator = Navigator.of(context);
+    final multiServer = context.read<MultiServerProvider>();
+    unawaited(() async {
+      await _exitPlayerRoute(navigateHome: false, stop: true);
+      if (!navigator.mounted) return;
+      await openIptvMultiview(navigator: navigator, multiServer: multiServer, channels: channels, first: first);
+    }());
   }
 
   void _markIptvChannelWatched(LiveTvChannel channel) {

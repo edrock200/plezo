@@ -42,6 +42,7 @@ class LiveChannelOsdController extends ChangeNotifier {
     this.onShowControls,
     this.onWatchFromStart,
     this.onRecord,
+    this.onMultiview,
     this.bannerDuration = const Duration(seconds: 5),
   }) {
     zapper.addListener(_onZapperChanged);
@@ -59,6 +60,10 @@ class LiveChannelOsdController extends ChangeNotifier {
 
   /// Record the current programme on this device, or null.
   final Future<void> Function()? Function()? onRecord;
+
+  /// Leave the player for the multiview with this channel in the first box, or null where the
+  /// platform has no multiview.
+  final VoidCallback? onMultiview;
   final Duration bannerDuration;
 
   bool _bannerVisible = false;
@@ -416,6 +421,7 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
   final _fromStartFocus = FocusNode(debugLabel: 'MiniGuide:FromStart');
   final _recordFocus = FocusNode(debugLabel: 'MiniGuide:Record');
   final _controlsFocus = FocusNode(debugLabel: 'MiniGuide:Controls');
+  final _multiviewFocus = FocusNode(debugLabel: 'MiniGuide:Multiview');
   FocusNode? _restoreFocus;
 
   LiveChannelZapper get _zapper => widget.controller.zapper;
@@ -440,6 +446,7 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
     _fromStartFocus.dispose();
     _recordFocus.dispose();
     _controlsFocus.dispose();
+    _multiviewFocus.dispose();
     final restore = _restoreFocus;
     if (restore != null && restore.context != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -485,6 +492,7 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
       if (fromStart != null) _fromStartFocus,
       if (record != null) _recordFocus,
       if (widget.controller.onShowControls != null) _controlsFocus,
+      if (widget.controller.onMultiview != null) _multiviewFocus,
     ];
     Widget headerButton(FocusNode node, IconData icon, String label, VoidCallback onPressed, int index) =>
         FocusableWrapper(
@@ -548,6 +556,11 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
                                 _close();
                                 widget.controller.onShowControls!();
                               }, headerNodes.indexOf(_controlsFocus)),
+                            if (widget.controller.onMultiview != null)
+                              headerButton(_multiviewFocus, Symbols.grid_view_rounded, t.liveTv.multiview, () {
+                                _close();
+                                widget.controller.onMultiview!();
+                              }, headerNodes.indexOf(_multiviewFocus)),
                           ],
                         ),
                       ),

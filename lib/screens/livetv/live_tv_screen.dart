@@ -33,6 +33,7 @@ import 'guide_search_sheet.dart';
 import 'live_tv_server_iteration.dart';
 import 'reorder_favorites_sheet.dart';
 import '../../services/iptv/iptv_client.dart';
+import 'multiview_screen.dart';
 import '../../services/iptv/iptv_parental.dart';
 import '../../services/iptv/iptv_sync_service.dart';
 import 'live_tv_group_bar.dart';
@@ -877,6 +878,16 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   @override
   void focusActiveTabIfReady() => _focusCurrentTab();
 
+  void _openMultiview() {
+    unawaited(
+      openIptvMultiview(
+        navigator: Navigator.of(context),
+        multiServer: context.read<MultiServerProvider>(),
+        channels: _channels,
+      ),
+    );
+  }
+
   String _getTabLabel(LiveTvTab tab) {
     return switch (tab) {
       LiveTvTab.guide => t.liveTv.guide,
@@ -940,6 +951,12 @@ class _LiveTvScreenState extends State<LiveTvScreen>
                   icon: Symbols.bolt_rounded,
                   tooltip: t.liveTv.processRecordingRules,
                   onPressed: _processRecordingRules,
+                ),
+              if (!isRecordings && canOfferIptvMultiview(context.read<MultiServerProvider>(), _channels))
+                FocusableAction(
+                  icon: Symbols.grid_view_rounded,
+                  tooltip: t.liveTv.multiview,
+                  onPressed: _openMultiview,
                 ),
               FocusableAction(
                 icon: Symbols.refresh_rounded,
