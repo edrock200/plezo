@@ -28,6 +28,8 @@ import '../widgets/media_context_menu.dart';
 import '../widgets/placeholder_container.dart';
 import '../theme/mono_tokens.dart';
 import '../media/media_server_client.dart';
+import '../i18n/strings.g.dart';
+import '../services/silo/silo_episode_range.dart';
 
 /// Episode card widget with D-pad long-press support
 class EpisodeCard extends StatefulWidget {
@@ -77,7 +79,20 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
       );
     }
 
+    // A video that plays several episodes says how many (Silo Android #1098).
+    final range = SiloEpisodeRange.of(episode);
+    if (range != null) {
+      children.add(
+        Text(
+          t.discover.episodeRangeCount(n: range.count),
+          key: const ValueKey('episode_range_count'),
+          style: mutedStyle?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      );
+    }
+
     if (episode.durationMs != null) {
+      addSeparator();
       children.add(Text(formatDurationTimestamp(Duration(milliseconds: episode.durationMs!)), style: mutedStyle));
     }
 
@@ -259,6 +274,8 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                               }
 
                               final index = episode.index;
+                              // A multi-episode video names its range (Silo #1098).
+                              final range = SiloEpisodeRange.of(episode);
                               final airDate = episodeAirDateText(episode);
                               final title = episode.title;
                               // The prefix mirrors the server-provided episode
@@ -269,7 +286,7 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                               final titleText = airDate != null
                                   ? (title == null || title.isEmpty ? airDate : title)
                                   : index != null
-                                  ? '$index. ${episode.title!}'
+                                  ? '${range == null ? index : '$index\u2013${range.end}'}. ${episode.title!}'
                                   : episode.title!;
                               return Row(
                                 children: [

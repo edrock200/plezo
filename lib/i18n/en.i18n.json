@@ -1273,6 +1273,13 @@
     "recentlyPlayedIn": "Recently Played in ${library}",
     "mostPlayedIn": "Most Played in ${library}",
     "playEpisode": "S${season}E${episode}",
+    "playEpisodeRange": "S${season}E${start}–E${end}",
+    "episodeRangeCount": {
+      "one": "${n} episode",
+      "other": "${n} episodes"
+    },
+    "episodePartCode": "E${episode}",
+    "episodePartSpoken": "Episode ${episode}, ${title}",
     "overview": "Overview",
     "cast": "Cast",
     "extras": "Trailers & Extras",

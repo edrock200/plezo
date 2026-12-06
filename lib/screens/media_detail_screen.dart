@@ -13,6 +13,7 @@ import 'package:plezy/widgets/app_icon.dart';
 import 'package:plezy/widgets/background_download_warning_banner.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import '../widgets/silo_episode_parts.dart';
 import '../widgets/collapsible_text.dart';
 import '../widgets/rating_bottom_sheet.dart';
 
@@ -56,6 +57,7 @@ import '../utils/media_image_helper.dart';
 import '../utils/media_quality_labels.dart';
 import '../services/plex_client.dart';
 import '../services/silo/silo_client.dart';
+import '../services/silo/silo_episode_range.dart';
 import '../services/silo/silo_library_scope.dart';
 import '../services/silo/silo_memberships.dart';
 import '../media/media_server_client.dart';
@@ -3864,8 +3866,29 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                           child: Column(
                             crossAxisAlignment: .start,
                             children: [
+                              // A multi-episode video whose episodes' descriptions
+                              // differ: a tab per episode (Silo Android #1098).
+                              if (_episodePartsRange(metadata) case final partsRange? when !isTv) ...[
+                                Text(key: _overviewSectionKey, t.discover.overview, style: sectionTitleStyle),
+                                const SizedBox(height: 12),
+                                SiloEpisodePartsView(
+                                  range: partsRange,
+                                  firstFocusNode: _overviewFocusNode,
+                                  textStyle: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+                                  onNavigateUp: () {
+                                    _scrollController.animateTo(
+                                      0,
+                                      duration: const Duration(milliseconds: 200),
+                                      curve: Curves.easeOut,
+                                    );
+                                    _playButtonFocusNode.requestFocus();
+                                  },
+                                  onNavigateDown: _focusBelowOverview,
+                                ),
+                                const SizedBox(height: 12),
+                              ]
                               // Summary
-                              if (!isTv && metadata.summary != null && metadata.summary!.isNotEmpty) ...[
+                              else if (!isTv && metadata.summary != null && metadata.summary!.isNotEmpty) ...[
                                 Text(key: _overviewSectionKey, t.discover.overview, style: sectionTitleStyle),
                                 const SizedBox(height: 12),
                                 CollapsibleText(
@@ -4462,7 +4485,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final item = focusedEpisode == null
         ? metadata.copyWith(ratings: _titleRatings(metadata))
         : _withProbedRatings(focusedEpisode);
-    final description = _tvDetailDescription(metadata, hideSpoilers: hideSpoilers);
+    var description = _tvDetailDescription(metadata, hideSpoilers: hideSpoilers);
+    // A multi-episode video whose episodes' descriptions differ lists each
+    // episode's (Silo Android #1098); never past a hidden spoiler.
+    final partsItem = focusedEpisode ?? metadata;
+    final partsRange = _episodePartsRange(partsItem);
+    if (partsRange != null && !(hideSpoilers && partsItem.shouldHideSpoiler)) {
+      description = siloEpisodePartsSheetText(partsRange);
+    }
     final genres = metadata.genres ?? const <String>[];
     unawaited(
       OverlaySheetController.of(context).show<void>(
@@ -5419,6 +5449,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// with nothing focused (and everywhere off TV) it is the on-deck episode.
   MediaItem? _showPlayEpisode() => _tvDetailFocusedEpisode.value ?? _onDeckEpisode;
 
+  /// The range of a Silo multi-episode episode page whose episodes'
+  /// descriptions differ (tabs), else null. Spoiler-hidden episodes keep the
+  /// page's own text rules.
+  SiloEpisodeRange? _episodePartsRange(MediaItem metadata) {
+    final range = SiloEpisodeRange.of(metadata);
+    return range != null && range.descriptionsDiffer ? range : null;
+  }
+
   String _getPlayButtonLabel(MediaItem metadata) {
     // For TV shows - use compact S1E1 format
     if (metadata.isShow) {
@@ -5430,8 +5468,16 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         // Use the same format for both play and resume
         // (icon will indicate the difference). A date-labeled series (Silo
         // sports) names the episode by its air date.
+        // A multi-episode video names its whole range (Silo Android #1098).
+        final range = SiloEpisodeRange.of(episode);
         return episodeAirDateText(episode) ??
-            t.discover.playEpisode(season: seasonNum.toString(), episode: episodeNum.toString());
+            (range != null
+                ? t.discover.playEpisodeRange(
+                    season: seasonNum.toString(),
+                    start: range.start.toString(),
+                    end: range.end.toString(),
+                  )
+                : t.discover.playEpisode(season: seasonNum.toString(), episode: episodeNum.toString()));
       } else {
         final seasonNum = defaultPlaybackSeason(_seasons)?.index ?? 1;
         return t.discover.playEpisode(season: seasonNum.toString(), episode: '1');

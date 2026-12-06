@@ -181,8 +181,11 @@ String toBulletedString(List<String> parts) {
   return parts.join(' · ');
 }
 
-String? formatSeasonEpisodeLabel(int? season, int? episode) {
+/// "S1 E2", or with an [endEpisode] past [episode] the range a multi-episode
+/// video plays, "S1 E4–E5".
+String? formatSeasonEpisodeLabel(int? season, int? episode, {int? endEpisode}) {
   if (season == null || episode == null) return null;
+  if (endEpisode != null && endEpisode > episode) return 'S$season E$episode\u2013E$endEpisode';
   return 'S$season E$episode';
 }
 

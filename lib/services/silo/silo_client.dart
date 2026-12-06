@@ -79,6 +79,7 @@ import 'silo_requests.dart';
 import 'silo_memberships.dart';
 import 'silo_next_up_prompt.dart';
 import 'silo_personal_lists.dart';
+import 'silo_episode_range.dart';
 import 'silo_sort_options.dart';
 import 'silo_subtitles.dart';
 import 'silo_track_prefs.dart';
@@ -964,6 +965,13 @@ class SiloClient
   /// lists so a season's episodes can be fetched by series and number.
   final Map<String, ({String seriesId, int seasonNumber})> _seasonRefs = {};
 
+  /// The multi-episode fields (`episode_number_end`, `spanned_episodes`) of
+  /// episode rows read in a season list, by episode id (Silo Android #1098).
+  /// An episode's own detail read does not repeat them, so its page takes
+  /// them from here and still names its range and offers its tabs. Bounded.
+  final Map<String, Map<String, dynamic>> _episodeRanges = {};
+  static const _maxEpisodeRanges = 400;
+
   /// Synthetic season id → the real season content id it stands for.
   final Map<String, String> _syntheticSeasonIds = {};
 
@@ -1094,8 +1102,10 @@ class SiloClient
     if (_isCollectionId(id)) return _collectionItem(id);
     if (SiloMappers.parseBoxSetId(id) != null) return (await _boxSet(id))?.boxSet;
     try {
-      final data = await _itemDetail(id, fresh: fresh);
+      var data = await _itemDetail(id, fresh: fresh);
       if (data == null) return null;
+      final rangeFields = _episodeRanges[id];
+      if (rangeFields != null && !data.containsKey('spanned_episodes')) data = {...data, ...rangeFields};
       final item = SiloMappers.item(data, _ctx);
       if (item == null) return null;
       if (item.kind == MediaKind.season) {
@@ -1188,6 +1198,20 @@ class SiloClient
     return _seasonRefs[seasonId];
   }
 
+  /// Records (or forgets) each row's multi-episode fields ([_episodeRanges]).
+  void _rememberEpisodeRanges(List<Map<String, dynamic>> rows) {
+    for (final json in rows) {
+      final id = (json['content_id'] ?? json['id'])?.toString();
+      if (id == null || id.isEmpty) continue;
+      final fields = SiloEpisodeRange.fieldsOf(json);
+      _episodeRanges.remove(id);
+      if (fields != null) _episodeRanges[id] = fields;
+    }
+    while (_episodeRanges.length > _maxEpisodeRanges) {
+      _episodeRanges.remove(_episodeRanges.keys.first);
+    }
+  }
+
   Future<List<MediaItem>> _fetchEpisodes(String seriesId, int seasonNumber, {required String seasonId}) async {
     // Read beside the list; it never throws, so the list's own error stands.
     final labelsFuture = _seriesEpisodeLabels(seriesId);
@@ -1199,6 +1223,7 @@ class SiloClient
     );
     final seriesLabels = await labelsFuture;
     final rows = _itemsOf(data);
+    _rememberEpisodeRanges(rows);
     if (libraryId != null) {
       final scopedBy = _libraryScopes.libraryFor(seasonId) != null ? seasonId : seriesId;
       String? idOf(Map<String, dynamic> json) => (json['content_id'] ?? json['id'])?.toString();

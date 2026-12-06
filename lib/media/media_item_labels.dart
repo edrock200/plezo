@@ -1,3 +1,4 @@
+import '../services/silo/silo_episode_range.dart';
 import '../utils/formatters.dart';
 import 'media_item.dart';
 import 'media_kind.dart';
@@ -11,10 +12,12 @@ String? episodeAirDateText(MediaItem item) {
   return date == null ? null : formatAbbreviatedDate(date);
 }
 
-/// [formatSeasonEpisodeLabel] ("S1 E2"), or the air date of an episode whose
-/// series is labeled by date ([episodeAirDateText]).
+/// [formatSeasonEpisodeLabel] ("S1 E2", "S1 E4–E5" for a Silo multi-episode
+/// video, [SiloEpisodeRange]), or the air date of an episode whose series is
+/// labeled by date ([episodeAirDateText]).
 String? formatEpisodeLabel(MediaItem item) =>
-    episodeAirDateText(item) ?? formatSeasonEpisodeLabel(item.parentIndex, item.index);
+    episodeAirDateText(item) ??
+    formatSeasonEpisodeLabel(item.parentIndex, item.index, endEpisode: SiloEpisodeRange.of(item)?.end);
 
 String formatQueueItemSubtitle(MediaItem item) {
   final grandparentTitle = item.grandparentTitle;
@@ -22,7 +25,8 @@ String formatQueueItemSubtitle(MediaItem item) {
     return '$grandparentTitle \u00b7 $date';
   }
   if (grandparentTitle != null && item.parentIndex != null && item.index != null) {
-    return '$grandparentTitle \u00b7 S${item.parentIndex}E${item.index}';
+    final end = SiloEpisodeRange.of(item)?.end;
+    return '$grandparentTitle \u00b7 S${item.parentIndex}E${item.index}${end == null ? '' : '\u2013E$end'}';
   }
   if (grandparentTitle != null) return grandparentTitle;
   if (item.year != null) {

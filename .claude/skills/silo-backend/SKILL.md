@@ -677,6 +677,20 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   account on a server the target already uses. Profile detail and Borrow name the account
   (`siloAccountLabel`). Tests: `test/services/silo/silo_multi_account_test.dart`,
   `test/profiles/silo_accounts_test.dart`.
+- **Multi-episode rows** (Silo Android #1098, Silo's Roku app #114; 2.80.0): a season's episode list may
+  list one file holding several episodes (S12E15-E16) as one row for its first episode, with
+  `episode_number_end` and `spanned_episodes` [{content_id, episode_number, title?, overview?,
+  machine_translated_fields?}]. `SiloEpisodeRange` (`silo_episode_range.dart`) reads it from the item's
+  raw row and counts it only with both fields, end > start and at least one numbered spanned episode.
+  The row keeps its first episode's title. `formatEpisodeLabel` / `formatQueueItemSubtitle` name the
+  range ("S1 E4–E5"), `EpisodeCard` prefixes "4–5." and puts `discover.episodeRangeCount` first on its
+  meta line, the series Play label is `discover.playEpisodeRange`. Differing descriptions: the phone/
+  desktop Overview becomes `SiloEpisodePartsView` (a `FocusableButton` chip per episode, the first on
+  `_overviewFocusNode`); the TV full-information sheet lists each part (`siloEpisodePartsSheetText`,
+  the sheet is one focus stop). An episode's detail read does not repeat the fields, so `SiloClient`
+  remembers them from season lists (`_episodeRanges`, bounded 400) and merges them into `_fetchItem`.
+  Not ported: the "Part of …" link on a folded episode's own page, Silo's per-episode
+  machine-translation labels on later tabs, TV hero tabs. Tests: `silo_episode_range_test.dart`.
 
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;

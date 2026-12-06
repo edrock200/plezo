@@ -3430,6 +3430,21 @@ class Translations$discover$en {
 	/// en: 'S${season}E${episode}'
 	String playEpisode({required Object season, required Object episode}) => 'S${season}E${episode}';
 
+	/// en: 'S${season}E${start}–E${end}'
+	String playEpisodeRange({required Object season, required Object start, required Object end}) => 'S${season}E${start}–E${end}';
+
+	/// en: '(one) {${n} episode} (other) {${n} episodes}'
+	String episodeRangeCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} episode',
+		other: '${n} episodes',
+	);
+
+	/// en: 'E${episode}'
+	String episodePartCode({required Object episode}) => 'E${episode}';
+
+	/// en: 'Episode ${episode}, ${title}'
+	String episodePartSpoken({required Object episode, required Object title}) => 'Episode ${episode}, ${title}';
+
 	/// en: 'Overview'
 	String get overview => 'Overview';
 
@@ -11564,6 +11579,10 @@ extension on Translations {
 			'discover.recentlyPlayedIn' => ({required Object library}) => 'Recently Played in ${library}',
 			'discover.mostPlayedIn' => ({required Object library}) => 'Most Played in ${library}',
 			'discover.playEpisode' => ({required Object season, required Object episode}) => 'S${season}E${episode}',
+			'discover.playEpisodeRange' => ({required Object season, required Object start, required Object end}) => 'S${season}E${start}–E${end}',
+			'discover.episodeRangeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
+			'discover.episodePartCode' => ({required Object episode}) => 'E${episode}',
+			'discover.episodePartSpoken' => ({required Object episode, required Object title}) => 'Episode ${episode}, ${title}',
 			'discover.overview' => 'Overview',
 			'discover.cast' => 'Cast',
 			'discover.extras' => 'Trailers & Extras',
@@ -11916,12 +11935,12 @@ extension on Translations {
 			'explore.relation.prequel' => 'Prequel',
 			'explore.relation.sequel' => 'Sequel',
 			'explore.relation.sideStory' => 'Side story',
+			_ => null,
+		} ?? switch (path) {
 			'explore.relation.spinOff' => 'Spin-off',
 			'explore.relation.alternativeVersion' => 'Alternative version',
 			'explore.relation.summary' => 'Summary',
 			'explore.relation.parentStory' => 'Parent story',
-			_ => null,
-		} ?? switch (path) {
 			'explore.relation.adaptation' => 'Adaptation',
 			'explore.relation.other' => 'Related',
 			'explore.broadcast' => ({required Object day, required Object time}) => 'Airs ${day} at ${time}',
@@ -12430,12 +12449,12 @@ extension on Translations {
 			'downloads.syncRuleOffline' => 'Offline',
 			'downloads.syncRuleSignInRequired' => 'Sign in required',
 			'downloads.syncRuleAccessDenied' => 'Access denied',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.syncRuleNotAvailableForProfile' => 'Not available for current profile',
 			'downloads.syncRuleUnknownServer' => 'Unknown server',
 			'downloads.syncRuleListCreated' => 'Sync rule created',
 			'downloads.backgroundWarning.bannerBlocked' => 'Downloads will stop when you leave the app',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.backgroundWarning.bannerDegraded' => 'Background downloads may be limited',
 			'downloads.backgroundWarning.bannerAction' => 'Details',
 			'downloads.backgroundWarning.sheetTitle' => 'Background downloads are blocked',
@@ -12944,12 +12963,12 @@ extension on Translations {
 			'addServer.siloSavingPassword' => 'Saving…',
 			'addServer.siloSignOut' => 'Sign out',
 			'addServer.siloAddedAsNewProfile' => ({required Object account, required Object profile}) => 'Added ${account} as a new profile, ${profile}, so the account already on this server keeps working. Switch profiles to use it.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloPasswordChangedTitle' => 'Password changed',
 			'addServer.siloPasswordChangedLead' => 'Your new password is saved, but signing you in didn\'t finish.',
 			'addServer.siloTryingAgain' => 'Trying again…',
 			'addServer.siloPasswordNotConfirmedTitle' => 'Password not confirmed',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloPasswordNotConfirmedLead' => 'Plezilo couldn\'t check whether your new password was saved. Try again in a moment.',
 			'addServer.siloCheckingPassword' => 'Checking…',
 			'addServer.siloPasswordErrorEnterTemporary' => 'Enter the temporary password.',
