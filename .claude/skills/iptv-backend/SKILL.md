@@ -141,6 +141,11 @@ opens the same file in its own isolate (`IptvDatabase.openSync`); WAL mode lets 
   `iptv:<id>`.
 - `LiveTvChannel` gained `group`, `catchupDays`, `radio` (not in JSON). The group bar and Channels tab appear
   only when a Live TV source implements `LiveTvChannelGroups`, so Plex/Jellyfin/Tofa are unchanged.
+- A **Favorites tab** (`LiveTvTab.favorites`, after Guide, same `LiveTvChannelGroups` gate) lists the favourite
+  channels in their saved order with the Channels tab's rows (`ChannelsTab` with `emptyMessage`); the reorder
+  button shows on it too. A channel is added or removed with the star (touch, mouse), holding OK or the Menu key
+  on a Channels row (`enableLongPress`: without it a remote could never favourite from that tab), or the guide's
+  long press / `F`; each toggle shows "Added/Removed … to/from favorites".
 - `IptvLiveSession`: `streamUrlAt()` is the live address; for a catch-up channel `captureBuffer` spans the
   archive (`catchup-days` back to now) and `streamUrlAt(offset)` builds the archive address for that point
   (the live edge, within 45 s, plays live again). The player's existing time-shift machinery does the rest

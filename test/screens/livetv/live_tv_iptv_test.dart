@@ -127,6 +127,42 @@ void main() {
     expect(find.text('Channel 1 HD'), findsNothing);
   });
 
+  testWidgets('channels added as favorites appear on the Favorites tab, holding OK adds one', (tester) async {
+    final h = await pumpScreen(tester);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      h.provider.dispose();
+      h.manager.dispose();
+    });
+
+    // The Favorites tab sits after the guide and explains how to add a channel.
+    await tester.tap(find.text(t.liveTv.favorites).first);
+    await settle(tester);
+    expect(find.text(t.liveTv.favoritesTabEmpty), findsOneWidget);
+
+    // Touch: the star on a Channels row.
+    await tester.tap(find.text(t.liveTv.channels).first);
+    await settle(tester);
+    await tester.tap(find.byTooltip(t.liveTv.addFavorite).first);
+    await settle(tester);
+
+    // D-pad: hold OK on the second row.
+    final tab = tester.state<ChannelsTabState>(find.byType(ChannelsTab));
+    tab.focusContent();
+    await settle(tester, rounds: 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester, rounds: 2);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await settle(tester);
+
+    await tester.tap(find.text(t.liveTv.favorites).first);
+    await settle(tester);
+    final favorites = tester.widget<ChannelsTab>(find.byType(ChannelsTab)).channels;
+    expect(favorites.map((c) => c.displayName), ['Channel 1 HD', 'Channel 2 HD']);
+  });
+
   testWidgets('the D-pad moves across the group bar and down into the guide', (tester) async {
     final h = await pumpScreen(tester);
     addTearDown(() async {

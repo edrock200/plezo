@@ -1918,6 +1918,9 @@
     "removeFavorite": "Remove from favourites",
     "noProgramInfo": "No guide information",
     "playerControls": "Player controls",
+    "favoritesTabEmpty": "No favorite channels yet. On the Channels tab, hold OK on a channel (or tap its star) to add it here.",
+    "favoriteAdded": "Added ${channel} to favorites",
+    "favoriteRemoved": "Removed ${channel} from favorites",
     "multiview": "Multiview",
     "multiviewTwo": "2 channels",
     "multiviewFour": "4 channels",
@@ -3324,6 +3327,7 @@
     "guideXtreamEmpty": "Your Xtream login's guide was empty. Plezilo reads each channel's guide from the provider instead.",
     "guideFromProvider": "${count} channels read from the provider",
     "refreshGuide": "Refresh guide",
-    "refreshGuideHint": "Reads only the guide again"
+    "refreshGuideHint": "Reads only the guide again",
+    "refreshRunning": "A refresh is already running"
   }
 }

@@ -4580,6 +4580,15 @@ class Translations$liveTv$en {
 	/// en: 'Player controls'
 	String get playerControls => 'Player controls';
 
+	/// en: 'No favorite channels yet. On the Channels tab, hold OK on a channel (or tap its star) to add it here.'
+	String get favoritesTabEmpty => 'No favorite channels yet. On the Channels tab, hold OK on a channel (or tap its star) to add it here.';
+
+	/// en: 'Added ${channel} to favorites'
+	String favoriteAdded({required Object channel}) => 'Added ${channel} to favorites';
+
+	/// en: 'Removed ${channel} from favorites'
+	String favoriteRemoved({required Object channel}) => 'Removed ${channel} from favorites';
+
 	/// en: 'Multiview'
 	String get multiview => 'Multiview';
 
@@ -8291,6 +8300,9 @@ class Translations$iptv$en {
 
 	/// en: 'Reads only the guide again'
 	String get refreshGuideHint => 'Reads only the guide again';
+
+	/// en: 'A refresh is already running'
+	String get refreshRunning => 'A refresh is already running';
 }
 
 // Path: appIcon.names
@@ -12184,6 +12196,9 @@ extension on Translations {
 			'liveTv.removeFavorite' => 'Remove from favourites',
 			'liveTv.noProgramInfo' => 'No guide information',
 			'liveTv.playerControls' => 'Player controls',
+			'liveTv.favoritesTabEmpty' => 'No favorite channels yet. On the Channels tab, hold OK on a channel (or tap its star) to add it here.',
+			'liveTv.favoriteAdded' => ({required Object channel}) => 'Added ${channel} to favorites',
+			'liveTv.favoriteRemoved' => ({required Object channel}) => 'Removed ${channel} from favorites',
 			'liveTv.multiview' => 'Multiview',
 			'liveTv.multiviewTwo' => '2 channels',
 			'liveTv.multiviewFour' => '4 channels',
@@ -12485,11 +12500,11 @@ extension on Translations {
 			'downloads.syncRuleCreated' => ({required Object count}) => 'Sync rule created — keeping ${count} unwatched episodes',
 			'downloads.syncRuleUpdated' => 'Sync rule updated',
 			'downloads.syncRuleRemoved' => 'Sync rule removed',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.syncRuleAndDownloadsRemoved' => 'Sync rule and associated downloads removed',
 			'downloads.syncRuleCleanupBusy' => 'Sync rules are currently updating. Try again in a moment.',
 			'downloads.syncRuleCleanupUnavailable' => 'Associated downloads could not be identified safely. Reconnect the server and try again, or remove the rule without deleting downloads.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncedNewEpisodes' => ({required Object count, required Object title}) => 'Synced ${count} new episodes for ${title}',
 			'downloads.activeSyncRules' => 'Sync rules',
 			'downloads.noSyncRules' => 'No sync rules',
@@ -12999,11 +13014,11 @@ extension on Translations {
 			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
 			'addServer.siloShowNewCode' => 'Show a new code',
 			'addServer.siloTryAgain' => 'Try again',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloChangeServer' => 'Change server',
 			'addServer.siloCodeSemantics' => ({required Object code}) => 'Sign-in code: ${code}',
 			'addServer.siloQrSemantics' => ({required Object url, required Object code}) => 'Sign-in QR code. Or go to ${url} and enter ${code}.',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloProfilePinProtected' => 'PIN protected',
 			'addServer.siloProfileKids' => 'Kids profile',
 			'addServer.siloPasswordChangeTitle' => 'Choose a new password',
@@ -13491,6 +13506,7 @@ extension on Translations {
 			'iptv.guideFromProvider' => ({required Object count}) => '${count} channels read from the provider',
 			'iptv.refreshGuide' => 'Refresh guide',
 			'iptv.refreshGuideHint' => 'Reads only the guide again',
+			'iptv.refreshRunning' => 'A refresh is already running',
 			_ => null,
 		};
 	}

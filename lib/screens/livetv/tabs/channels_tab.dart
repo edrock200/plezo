@@ -35,9 +35,13 @@ class ChannelsTab extends StatefulWidget {
     this.onToggleFavorite,
     this.onNavigateUp,
     this.onBack,
+    this.emptyMessage,
   });
 
   final List<LiveTvChannel> channels;
+
+  /// What the tab says when it has no channels at all (the Favorites tab explains how to add one).
+  final String? emptyMessage;
   final bool Function(LiveTvChannel channel)? isFavoriteChannel;
   final void Function(LiveTvChannel channel)? onToggleFavorite;
   final VoidCallback? onNavigateUp;
@@ -194,7 +198,17 @@ class ChannelsTabState extends State<ChannelsTab>
         ),
         Expanded(
           child: shown.isEmpty
-              ? Center(child: Text(t.liveTv.noChannelsInGroup))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      widget.channels.isEmpty && widget.emptyMessage != null
+                          ? widget.emptyMessage!
+                          : t.liveTv.noChannelsInGroup,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
               : ListView.builder(
                   controller: _scrollController,
                   itemCount: shown.length,
@@ -231,6 +245,8 @@ class ChannelsTabState extends State<ChannelsTab>
       disableScale: true,
       autoScroll: true,
       onSelect: () => unawaited(tuneChannel(channel)),
+      // Hold OK (or the Menu key) toggles the favorite; without enableLongPress a remote never could.
+      enableLongPress: widget.onToggleFavorite != null,
       onLongPress: widget.onToggleFavorite == null ? null : () => widget.onToggleFavorite!(channel),
       onNavigateUp: i == 0 ? () => _searchFocus.requestFocus() : () => _nodeFor(i - 1).requestFocus(),
       onNavigateDown: i < shown.length - 1 ? () => _nodeFor(i + 1).requestFocus() : null,

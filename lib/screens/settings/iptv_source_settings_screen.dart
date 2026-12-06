@@ -294,8 +294,14 @@ class _IptvSourceSettingsScreenState extends State<IptvSourceSettingsScreen> {
     title: Text(title),
     subtitle: subtitle == null ? null : Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
     trailing: trailing ?? (onTap == null ? null : const AppIcon(Symbols.chevron_right_rounded, fill: 1)),
-    onTap: onTap,
+    // A row without an action still takes focus: a ListTile without onTap cannot, and the D-pad
+    // could then never scroll the rows above the first focusable one into view.
+    onTap: onTap ?? () {},
   );
+
+  /// A refresh row's action: while one is running, say so instead of doing nothing.
+  VoidCallback _refreshAction(bool running, VoidCallback start) =>
+      running ? () => showMainSnackBar(t.iptv.refreshRunning) : start;
 
   Widget _switch({
     required IconData icon,
@@ -347,25 +353,25 @@ class _IptvSourceSettingsScreenState extends State<IptvSourceSettingsScreen> {
                     trailing: status.running
                         ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : null,
-                    onTap: status.running ? null : () => unawaited(_refresh(playlist: true, guide: true)),
+                    onTap: _refreshAction(status.running, () => unawaited(_refresh(playlist: true, guide: true))),
                   ),
                   _row(
                     icon: Symbols.calendar_view_day_rounded,
                     title: t.iptv.guide,
                     subtitle: _guideLine(c, status.epg),
-                    onTap: status.running ? null : () => unawaited(_refresh(playlist: false, guide: true)),
+                    onTap: _refreshAction(status.running, () => unawaited(_refresh(playlist: false, guide: true))),
                   ),
                   _row(
                     icon: Symbols.event_repeat_rounded,
                     title: t.iptv.refreshGuide,
                     subtitle: t.iptv.refreshGuideHint,
-                    onTap: status.running ? null : () => unawaited(_refresh(playlist: false, guide: true)),
+                    onTap: _refreshAction(status.running, () => unawaited(_refresh(playlist: false, guide: true))),
                   ),
                   _row(
                     icon: Symbols.refresh_rounded,
                     title: t.iptv.refreshNow,
                     subtitle: t.iptv.storedCounts(channels: _channelCount, programmes: _programmeCount),
-                    onTap: status.running ? null : () => unawaited(_refresh(playlist: true, guide: true)),
+                    onTap: _refreshAction(status.running, () => unawaited(_refresh(playlist: true, guide: true))),
                   ),
                 ],
               ),

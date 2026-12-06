@@ -33,6 +33,7 @@ import 'guide_search_sheet.dart';
 import 'live_tv_server_iteration.dart';
 import 'reorder_favorites_sheet.dart';
 import '../../services/iptv/iptv_client.dart';
+import 'live_tv_refresh_mixin.dart';
 import 'multiview_screen.dart';
 import '../../services/iptv/iptv_parental.dart';
 import '../../services/iptv/iptv_sync_service.dart';
@@ -44,7 +45,7 @@ import 'tabs/whats_on_tab.dart';
 
 typedef _FavoriteScope = ({String source, String storeKey, FavoriteChannelPersistenceMode mode});
 
-enum LiveTvTab { guide, channels, whatsOn, recordings }
+enum LiveTvTab { guide, favorites, channels, whatsOn, recordings }
 
 class LiveTvScreen extends StatefulWidget {
   const LiveTvScreen({super.key});
@@ -58,7 +59,9 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     implements FocusableTab, ManualRefreshable {
   final _guideTabFocusNode = FocusNode(debugLabel: 'tab_chip_guide');
   final _channelsTabFocusNode = FocusNode(debugLabel: 'tab_chip_channels');
+  final _favoritesTabFocusNode = FocusNode(debugLabel: 'tab_chip_favorites');
   final _channelsTabKey = GlobalKey<ChannelsTabState>();
+  final _favoritesTabKey = GlobalKey<ChannelsTabState>();
   final _groupBarKey = GlobalKey<LiveTvGroupBarState>();
 
   /// Channel groups (IPTV group-title / Xtream categories) in first-seen
@@ -129,6 +132,15 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       favorites: _favoriteChannels,
       sourceForChannel: _sourceForChannel,
     ),
+  );
+
+  /// The favorite channels in their saved order, for the Favorites tab.
+  List<LiveTvChannel> get _favoriteTabChannels => filterLiveTvChannelsForFavorites(
+    channels: _channels,
+    favoritesOnly: true,
+    favoritesLoaded: _favoritesLoaded,
+    favorites: _favoriteChannels,
+    sourceForChannel: _sourceForChannel,
   );
 
   List<LiveTvChannel> _applyGroupFilter(List<LiveTvChannel> channels) {
@@ -209,6 +221,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   FocusNode _focusNodeForTab(LiveTvTab tab) => switch (tab) {
     LiveTvTab.guide => _guideTabFocusNode,
+    LiveTvTab.favorites => _favoritesTabFocusNode,
     LiveTvTab.channels => _channelsTabFocusNode,
     LiveTvTab.whatsOn => _whatsOnTabFocusNode,
     LiveTvTab.recordings => _recordingsTabFocusNode,
@@ -246,6 +259,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     _sourceChangeDebounce?.cancel();
     _guideTabFocusNode.dispose();
     _channelsTabFocusNode.dispose();
+    _favoritesTabFocusNode.dispose();
     _whatsOnTabFocusNode.dispose();
     _recordingsTabFocusNode.dispose();
     _guideEmptyStateActionFocusNode.dispose();
@@ -259,27 +273,19 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       super.onTabChanged();
       // Pause/resume timers based on active tab
       if (tabController.index >= _visibleTabs.length) return;
-      switch (_visibleTabs[tabController.index]) {
-        case LiveTvTab.guide:
-          _whatsOnTabKey.currentState?.pauseRefresh();
-          _recordingsTabKey.currentState?.pauseRefresh();
-          _channelsTabKey.currentState?.pauseRefresh();
-          _guideTabKey.currentState?.resumeRefresh();
-        case LiveTvTab.channels:
-          _guideTabKey.currentState?.pauseRefresh();
-          _whatsOnTabKey.currentState?.pauseRefresh();
-          _recordingsTabKey.currentState?.pauseRefresh();
-          _channelsTabKey.currentState?.resumeRefresh();
-        case LiveTvTab.whatsOn:
-          _guideTabKey.currentState?.pauseRefresh();
-          _recordingsTabKey.currentState?.pauseRefresh();
-          _channelsTabKey.currentState?.pauseRefresh();
-          _whatsOnTabKey.currentState?.resumeRefresh();
-        case LiveTvTab.recordings:
-          _guideTabKey.currentState?.pauseRefresh();
-          _whatsOnTabKey.currentState?.pauseRefresh();
-          _channelsTabKey.currentState?.pauseRefresh();
-          _recordingsTabKey.currentState?.resumeRefresh();
+      final current = _visibleTabs[tabController.index];
+      for (final (tab, state) in <(LiveTvTab, LiveTvRefreshMixin?)>[
+        (LiveTvTab.guide, _guideTabKey.currentState),
+        (LiveTvTab.favorites, _favoritesTabKey.currentState),
+        (LiveTvTab.channels, _channelsTabKey.currentState),
+        (LiveTvTab.whatsOn, _whatsOnTabKey.currentState),
+        (LiveTvTab.recordings, _recordingsTabKey.currentState),
+      ]) {
+        if (tab == current) {
+          state?.resumeRefresh();
+        } else {
+          state?.pauseRefresh();
+        }
       }
     }
   }
@@ -397,6 +403,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     return (
       tabs: [
         LiveTvTab.guide,
+        if (hasChannelSources) LiveTvTab.favorites,
         if (hasChannelSources) LiveTvTab.channels,
         if (hasPlexServer) LiveTvTab.whatsOn,
         if (hasDvr) LiveTvTab.recordings,
@@ -729,8 +736,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       setState(() {
         if (_favoriteKeys.contains(favoriteKey)) {
           _favoriteChannels = _favoriteChannels.where((f) => f.id != channel.key || f.source != source).toList();
+          showMainSnackBar(t.liveTv.favoriteRemoved(channel: channel.displayName));
         } else {
           _favoriteChannels = [..._favoriteChannels, FavoriteChannel.fromLiveTvChannel(channel, source)];
+          showMainSnackBar(t.liveTv.favoriteAdded(channel: channel.displayName));
         }
         _refreshFavoriteKeys();
       });
@@ -864,6 +873,8 @@ class _LiveTvScreenState extends State<LiveTvScreen>
           }
         case LiveTvTab.channels:
           _channelsTabKey.currentState?.focusContent();
+        case LiveTvTab.favorites:
+          _favoritesTabKey.currentState?.focusContent();
         case LiveTvTab.whatsOn:
           _whatsOnTabKey.currentState?.focusFirstHub();
         case LiveTvTab.recordings:
@@ -891,6 +902,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   String _getTabLabel(LiveTvTab tab) {
     return switch (tab) {
       LiveTvTab.guide => t.liveTv.guide,
+      LiveTvTab.favorites => t.liveTv.favorites,
       LiveTvTab.channels => t.liveTv.channels,
       LiveTvTab.whatsOn => t.liveTv.whatsOn,
       LiveTvTab.recordings => t.liveTv.recordings,
@@ -938,7 +950,9 @@ class _LiveTvScreenState extends State<LiveTvScreen>
                   tooltip: t.liveTv.favorites,
                   onPressed: _toggleFavoritesFilter,
                 ),
-              if (!isRecordings && _showFavoritesOnly && _favoriteChannels.length > 1)
+              if (!isRecordings &&
+                  (_showFavoritesOnly || _currentTab == LiveTvTab.favorites) &&
+                  _favoriteChannels.length > 1)
                 FocusableAction(
                   icon: Symbols.swap_vert_rounded,
                   tooltip: t.liveTv.reorderFavorites,
@@ -991,6 +1005,18 @@ class _LiveTvScreenState extends State<LiveTvScreen>
             : GuideTab(
                 key: _guideTabKey,
                 channels: guideChannels,
+                isFavoriteChannel: _isFavoriteChannel,
+                onToggleFavorite: _toggleFavorite,
+                onNavigateUp: _navigateUpFromContent,
+                onBack: onTabBarBack,
+              ),
+      LiveTvTab.favorites =>
+        !_favoritesLoaded
+            ? const Center(child: CircularProgressIndicator())
+            : ChannelsTab(
+                key: _favoritesTabKey,
+                channels: _favoriteTabChannels,
+                emptyMessage: t.liveTv.favoritesTabEmpty,
                 isFavoriteChannel: _isFavoriteChannel,
                 onToggleFavorite: _toggleFavorite,
                 onNavigateUp: _navigateUpFromContent,
