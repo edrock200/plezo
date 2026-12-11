@@ -76,7 +76,9 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
 - **Sign in from a phone** (Silo companion pairing; Android only, `SiloPairingHost.supported`): while
   the add-server screen shows the address step (`st=setup`) or a code (`st=login`, `srv=<server_id>`),
   the device advertises **`_silopair._tcp`** like Silo's Android TV app (`TvPairingAdvertiser.kt`;
-  never `_silopair-roku._tcp`, which makes the phone treat it as a Roku). TXT: `v=1`, `name` (device
+  never `_silopair-roku._tcp`, which makes the phone treat it as a Roku), registered under the instance name
+  `Plezilo-<id8>` (`SiloPairingProtocol.instanceName`, Silo Android #1190: Android 14's mDNS drops a
+  registration whose instance name another type, e.g. Google TV Remote, already holds; phones show TXT `name`). TXT: `v=1`, `name` (device
   name cut to 63 UTF-8 bytes, else "Plezilo"), `id` (the `X-Silo-Device-Id`), `sid` (fresh UUID per
   advertisement), `st`, `srv`, and on `setup` only `acct=1` (several accounts per session, below). No
   `lim`: only Silo's Roku sends one (storage), Android TV does not. Transport: **TLS-PSK**, key `silo-companion-pairing-v1`, identity

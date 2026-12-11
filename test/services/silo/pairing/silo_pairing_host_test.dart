@@ -59,8 +59,14 @@ void main() {
     // Several accounts per session (Silo Android #810); no limit, as Android TV.
     expect(txt['acct'], '1');
     expect(txt.containsKey('lim'), isFalse);
-    expect(txt['_service'], 'Living Room');
+    // Registered under a name of its own, not the TV's (Silo Android #1190).
+    expect(txt['_service'], 'Plezilo-tv1');
     expect(receiver.status.value, isA<SiloPairingAdvertising>());
+  });
+
+  test('the instance name is the device id\'s first 8 letters or digits', () {
+    expect(SiloPairingProtocol.instanceName('3f2a9c1e-77d0-4b2e'), 'Plezilo-3f2a9c1e');
+    expect(SiloPairingProtocol.instanceName('--'), 'Plezilo');
   });
 
   test('a phone signs the TV in over the bridge', () async {

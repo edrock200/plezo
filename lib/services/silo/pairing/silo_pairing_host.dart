@@ -14,7 +14,8 @@ import 'silo_pairing_transport.dart';
 
 /// Publishes the pairing service on the LAN and terminates its TLS.
 abstract interface class SiloPairingAdvertiser {
-  /// Advertise `_silopair._tcp` as [serviceName] with [txt] and accept phone
+  /// Advertise `_silopair._tcp` under the instance name [serviceName] with
+  /// [txt] (whose `name` is what phones show) and accept phone
   /// connections; each accepted connection's plaintext is relayed to
   /// `127.0.0.1:bridgePort`, opened by writing [bridgeSecret] first. Replaces
   /// an earlier advertisement. False when nothing could be published.
@@ -150,7 +151,7 @@ class SiloPairingHost {
     };
     final ok =
         await advertiser?.start(
-          serviceName: serviceName,
+          serviceName: SiloPairingProtocol.instanceName(deviceId),
           txt: txt,
           bridgePort: _server!.port,
           bridgeSecret: _secret!,

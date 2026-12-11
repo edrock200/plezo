@@ -36,6 +36,19 @@ abstract final class SiloPairingProtocol {
   /// A DNS-SD instance name holds at most 63 UTF-8 bytes (Silo's `TvDeviceName`).
   static const maxServiceNameBytes = 63;
 
+  /// The DNS-SD instance name `_silopair._tcp` is registered under:
+  /// `Plezilo-<first 8 letters or digits of the device id>`, never the TV's
+  /// own name. Android 14's first Java mDNS backend checks instance names
+  /// across service types and silently drops a registration whose name is
+  /// taken, and Google TV Remote's `_androidtvremote2._tcp` registers under
+  /// the TV's name (Silo Android #1190 moved to `SiloPair-<id8>` for this).
+  /// Phones show the TXT `name`, which stays the TV's name.
+  static String instanceName(String deviceId) {
+    final id = deviceId.replaceAll(RegExp('[^A-Za-z0-9]'), '');
+    final short = id.length > 8 ? id.substring(0, 8) : id;
+    return short.isEmpty ? 'Plezilo' : 'Plezilo-$short';
+  }
+
   /// [name] trimmed and cut to [maxServiceNameBytes] UTF-8 bytes without
   /// splitting a character; [fallback] when nothing is left.
   static String fittedServiceName(String? name, {String fallback = 'Plezilo'}) {
