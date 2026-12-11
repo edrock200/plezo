@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.84.0
+
+Released 2026-12-11. Android and Windows.
+
 - **Silo: signing in from your phone on Android TV is more reliable:** the TV now announces itself on the network under a name of its own (your phone still shows the TV's name). Some Android TVs, Android 14 ones especially, silently dropped the announcement when Google TV Remote or another app had already used the TV's name, so Silo's phone app never found the TV. *(the same change as Silo's Android TV app; please test on an Android TV with Google TV Remote set up)*
 
 ## silo-preview-2.83.0
