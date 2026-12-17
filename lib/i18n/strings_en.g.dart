@@ -327,6 +327,9 @@ class Translations$common$en {
 	/// en: 'Season ${number}'
 	String seasonNumber({required Object number}) => 'Season ${number}';
 
+	/// en: 'Specials'
+	String get specials => 'Specials';
+
 	/// en: 'Episode ${number} - ${title}'
 	String episodeNumberTitle({required Object number, required Object title}) => 'Episode ${number} - ${title}';
 
@@ -10529,6 +10532,7 @@ extension on Translations {
 			'common.off' => 'Off',
 			'common.options' => 'Options',
 			'common.seasonNumber' => ({required Object number}) => 'Season ${number}',
+			'common.specials' => 'Specials',
 			'common.episodeNumberTitle' => ({required Object number, required Object title}) => 'Episode ${number} - ${title}',
 			'common.chapterNumber' => ({required Object number}) => 'Chapter ${number}',
 			'common.reconnect' => 'Reconnect',
@@ -10957,9 +10961,9 @@ extension on Translations {
 			'settings.playerScopeTitle' => 'Per show or movie',
 			'settings.exportDialogTitle' => 'Export Plezilo settings',
 			'themeEditor.builtIn' => 'Built-in',
-			'themeEditor.presets' => 'Presets',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.presets' => 'Presets',
 			'themeEditor.custom' => 'Custom',
 			'themeEditor.customEmpty' => 'Not created yet',
 			'themeEditor.editCustom' => 'Edit custom theme',
@@ -11471,9 +11475,9 @@ extension on Translations {
 			'mpvConfig.presetDeleted' => 'Preset deleted',
 			'mpvConfig.confirmDeletePreset' => 'Are you sure you want to delete this preset?',
 			'mpvConfig.configPlaceholder' => 'gpu-api=vulkan\nhwdec=auto\n# comment',
-			'mpvConfig.lineHint' => 'option=value',
 			_ => null,
 		} ?? switch (path) {
+			'mpvConfig.lineHint' => 'option=value',
 			'mpvConfig.addLine' => 'Add line',
 			'mpvConfig.removeLine' => 'Remove line',
 			'mpvConfig.embeddedVoHint' => 'vo, gpu-context and gpu-api are ignored on Linux: embedded video always renders through vo=libmpv on the video plane, and gpu-next (which compute shaders like ArtCNN need) cannot run embedded.',
@@ -11985,9 +11989,9 @@ extension on Translations {
 			'explore.creditRole.composer' => 'Composer',
 			'explore.relation.prequel' => 'Prequel',
 			'explore.relation.sequel' => 'Sequel',
-			'explore.relation.sideStory' => 'Side story',
 			_ => null,
 		} ?? switch (path) {
+			'explore.relation.sideStory' => 'Side story',
 			'explore.relation.spinOff' => 'Spin-off',
 			'explore.relation.alternativeVersion' => 'Alternative version',
 			'explore.relation.summary' => 'Summary',
@@ -12499,9 +12503,9 @@ extension on Translations {
 			'downloads.deleteSyncRuleDownloadsDescription' => 'Downloads used by another sync rule or profile will be kept.',
 			'downloads.syncRuleCreated' => ({required Object count}) => 'Sync rule created — keeping ${count} unwatched episodes',
 			'downloads.syncRuleUpdated' => 'Sync rule updated',
-			'downloads.syncRuleRemoved' => 'Sync rule removed',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.syncRuleRemoved' => 'Sync rule removed',
 			'downloads.syncRuleAndDownloadsRemoved' => 'Sync rule and associated downloads removed',
 			'downloads.syncRuleCleanupBusy' => 'Sync rules are currently updating. Try again in a moment.',
 			'downloads.syncRuleCleanupUnavailable' => 'Associated downloads could not be identified safely. Reconnect the server and try again, or remove the rule without deleting downloads.',
@@ -13013,9 +13017,9 @@ extension on Translations {
 			'addServer.siloDevicePasswordOnly' => 'This server only supports password sign-in.',
 			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
 			'addServer.siloShowNewCode' => 'Show a new code',
-			'addServer.siloTryAgain' => 'Try again',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloTryAgain' => 'Try again',
 			'addServer.siloChangeServer' => 'Change server',
 			'addServer.siloCodeSemantics' => ({required Object code}) => 'Sign-in code: ${code}',
 			'addServer.siloQrSemantics' => ({required Object url, required Object code}) => 'Sign-in QR code. Or go to ${url} and enter ${code}.',

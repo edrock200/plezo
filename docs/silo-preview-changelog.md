@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: seasons are called "Season 1", "Season 2"…** in your language, even when the show's metadata gives a season its own name, like Silo's own apps now do. Season 0 is "Specials". *(Silo servers only)*
+
 ## silo-preview-2.84.0
 
 Released 2026-12-11. Android and Windows.

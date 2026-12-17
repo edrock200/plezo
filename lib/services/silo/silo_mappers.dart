@@ -1,3 +1,4 @@
+import '../../i18n/strings.g.dart';
 import '../../media/chapter_marker_classifier.dart';
 import '../../media/media_backend.dart';
 import '../../media/media_item.dart';
@@ -88,6 +89,10 @@ abstract final class SiloMappers {
   /// by series and number (episode cards). The real season `content_id` is
   /// used wherever the server gives one.
   static const seasonIdPrefix = 'silo-season:';
+
+  /// A season's name in the app's language: "Specials" for season 0, else "Season N".
+  static String seasonLabel(int seasonNumber) =>
+      seasonNumber == 0 ? t.common.specials : t.common.seasonNumber(number: seasonNumber);
 
   static String syntheticSeasonId(String seriesId, int seasonNumber) => '$seasonIdPrefix$seasonNumber:$seriesId';
 
@@ -541,7 +546,7 @@ abstract final class SiloMappers {
         if (seriesId != null && seasonNumber != null) {
           parentId = _string(json['season_id']) ?? syntheticSeasonId(seriesId, seasonNumber);
         }
-        parentTitle = seasonNumber == null ? null : (seasonNumber == 0 ? 'Specials' : 'Season $seasonNumber');
+        parentTitle = seasonNumber == null ? null : seasonLabel(seasonNumber);
         thumbPath = still ?? poster;
         grandparentThumbPath = seriesPoster ?? poster;
         parentThumbPath = seasonPoster ?? seriesPoster ?? poster;
@@ -552,7 +557,13 @@ abstract final class SiloMappers {
         parentId = seriesId;
         parentTitle = seriesTitle;
         parentThumbPath = poster;
-        title ??= seasonNumber == null ? null : (seasonNumber == 0 ? 'Specials' : 'Season $seasonNumber');
+        // "Season N" in the app's language, whatever title the metadata provider gave the season
+        // (Silo Android #1242, silo-roku #174); a flagged specials season is "Specials".
+        if (json['is_specials'] == true) {
+          title = t.common.specials;
+        } else if (seasonNumber != null) {
+          title = seasonLabel(seasonNumber);
+        }
       case MediaKind.album:
         // An audiobook: its authors stand where an album's artist does
         // (card subtitles, `albumArtistTitle`).

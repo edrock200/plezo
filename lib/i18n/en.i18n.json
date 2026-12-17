@@ -91,6 +91,7 @@
     "off": "Off",
     "options": "Options",
     "seasonNumber": "Season ${number}",
+    "specials": "Specials",
     "episodeNumberTitle": "Episode ${number} - ${title}",
     "chapterNumber": "Chapter ${number}",
     "reconnect": "Reconnect",

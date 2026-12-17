@@ -138,6 +138,20 @@ void main() {
     });
   });
 
+  test('a season is named by its number, never by the provider title (Silo Android #1242)', () {
+    MediaItem season(Map<String, dynamic> extra) => SiloMappers.item({
+      'content_id': 'season:s-2',
+      'type': 'season',
+      'series_id': 'series:s',
+      'title': 'The Reckoning',
+      ...extra,
+    }, _ctx)!;
+    expect(season({'season_number': 2}).title, 'Season 2');
+    expect(season({'season_number': 0}).title, 'Specials');
+    expect(season({'season_number': 99, 'is_specials': true}).title, 'Specials');
+    expect(season({}).title, 'The Reckoning');
+  });
+
   test('synthetic season ids survive colons in the series id', () {
     final id = SiloMappers.syntheticSeasonId('series:a:b', 0);
     expect(SiloMappers.parseSyntheticSeasonId(id), (seriesId: 'series:a:b', seasonNumber: 0));
