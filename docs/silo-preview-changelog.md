@@ -4,6 +4,12 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: a clearer message for the wrong server address:** if you type the address your Silo server uses for Jellyfin-compatible apps into *Connect to Silo*, Plezilo now says so and asks for your main Silo address, instead of saying no Silo server answered. *(Silo servers that answer this way)*
+
+## silo-preview-2.85.0
+
+Released 2026-12-17. Android and Windows.
+
 - **Silo: seasons are called "Season 1", "Season 2"…** in your language, even when the show's metadata gives a season its own name, like Silo's own apps now do. Season 0 is "Specials". *(Silo servers only)*
 
 ## silo-preview-2.84.0

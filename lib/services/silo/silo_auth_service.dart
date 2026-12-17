@@ -290,6 +290,10 @@ enum SiloSignInFailure {
   /// The address answered, but not as a Silo v2 server.
   notSiloServer,
 
+  /// Silo's Jellyfin compatibility listener answered instead of the main Silo
+  /// API (a `jellyfin_compat_endpoint` problem; Silo Android #1256).
+  jellyfinCompatEndpoint,
+
   /// The server answered a sign-in call in a shape this app cannot read.
   malformedResponse,
 
@@ -423,6 +427,9 @@ class SiloAuthService {
       if (info.statusCode == 404 && info.data is String && (info.data as String).trim() == '404 page not found') {
         throw const SiloServerUnsupportedException('This Silo server is too old: update it to a release with API v2');
       }
+      if (isJellyfinCompatAnswer(info.data)) {
+        throw const SiloSignInException(SiloSignInFailure.jellyfinCompatEndpoint);
+      }
       throwIfHttpError(info);
       final data = info.data;
       if (data is! Map || data['api_major'] == null) {
@@ -456,6 +463,19 @@ class SiloAuthService {
     } finally {
       api.close();
     }
+  }
+
+  /// Whether a `GET /api/v2/system/info` answer is Silo's Jellyfin
+  /// compatibility listener refusing it (the `jellyfin_compat_endpoint`
+  /// problem, Silo Android #1256 / silo-roku #181). Only the server's own
+  /// answer counts: Silo's apps also read `/Branding/Configuration` on older
+  /// servers, which is not part of API v2.
+  @visibleForTesting
+  static bool isJellyfinCompatAnswer(Object? data) {
+    if (data is! Map) return false;
+    final type = data['type'];
+    if (type is String && type.split('/').last == 'jellyfin_compat_endpoint') return true;
+    return data['code'] == 'jellyfin_compat_endpoint';
   }
 
   /// Bound on each probe call, so an address that accepts the connection but

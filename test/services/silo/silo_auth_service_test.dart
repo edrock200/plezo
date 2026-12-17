@@ -346,5 +346,28 @@ void main() {
         throwsA(isA<MediaServerHttpException>().having((e) => e.statusCode, 'statusCode', 502)),
       );
     });
+
+    test("Silo's Jellyfin compatibility listener is named, not called an old server (Silo Android #1256)", () async {
+      final auth = SiloAuthService(
+        deviceId: 'dev-1',
+        headers: siloTestHeaders,
+        clientFactory: () => MockClient(
+          (request) async => http.Response(
+            '{"type":"https://siloserver.org/docs/api/v2/problems/jellyfin_compat_endpoint","title":"Jellyfin compatibility endpoint","status":404}',
+            404,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        ),
+      );
+      await expectLater(
+        auth.probe('silo.example.com'),
+        throwsA(
+          isA<SiloSignInException>().having((e) => e.failure, 'failure', SiloSignInFailure.jellyfinCompatEndpoint),
+        ),
+      );
+      expect(SiloAuthService.isJellyfinCompatAnswer({'code': 'jellyfin_compat_endpoint'}), isTrue);
+      expect(SiloAuthService.isJellyfinCompatAnswer({'type': 'https://x/problems/not_found'}), isFalse);
+      expect(SiloAuthService.isJellyfinCompatAnswer('404 page not found'), isFalse);
+    });
   });
 }

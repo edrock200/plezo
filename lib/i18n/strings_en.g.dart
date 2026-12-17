@@ -6639,6 +6639,9 @@ class Translations$addServer$en {
 	/// en: 'No Silo server answered at this address.'
 	String get siloNotASiloServer => 'No Silo server answered at this address.';
 
+	/// en: 'This address is for Jellyfin-compatible apps. Use your main Silo server address instead.'
+	String get siloJellyfinCompat => 'This address is for Jellyfin-compatible apps. Use your main Silo server address instead.';
+
 	/// en: 'The server is there but didn't answer properly (it may be busy or restarting). Wait a moment and try again.'
 	String get siloServerBusy => 'The server is there but didn\'t answer properly (it may be busy or restarting). Wait a moment and try again.';
 
@@ -12994,6 +12997,7 @@ extension on Translations {
 			'addServer.siloDeviceCodeOpened' => 'Code opened. Finish signing in on your other device.',
 			'addServer.siloServerTooOld' => 'This Silo server is too old. Update it to a release that provides API v2.',
 			'addServer.siloNotASiloServer' => 'No Silo server answered at this address.',
+			'addServer.siloJellyfinCompat' => 'This address is for Jellyfin-compatible apps. Use your main Silo server address instead.',
 			'addServer.siloServerBusy' => 'The server is there but didn\'t answer properly (it may be busy or restarting). Wait a moment and try again.',
 			'addServer.siloChooseProfile' => 'Who\'s watching?',
 			'addServer.siloChooseProfileSubtitle' => 'Pick the Silo profile to use on this device.',
@@ -13016,9 +13020,9 @@ extension on Translations {
 			'addServer.siloDeviceUpdateRequired' => 'This server needs an update before this device can sign in.',
 			'addServer.siloDevicePasswordOnly' => 'This server only supports password sign-in.',
 			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
-			'addServer.siloShowNewCode' => 'Show a new code',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloShowNewCode' => 'Show a new code',
 			'addServer.siloTryAgain' => 'Try again',
 			'addServer.siloChangeServer' => 'Change server',
 			'addServer.siloCodeSemantics' => ({required Object code}) => 'Sign-in code: ${code}',
