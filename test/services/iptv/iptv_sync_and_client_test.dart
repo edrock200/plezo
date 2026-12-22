@@ -285,7 +285,7 @@ void main() {
       expect(await client.fetchGlobalHubs(), isEmpty, reason: 'no favourites, no VOD: no row');
       await live.setFavoriteChannels([FavoriteChannel.fromLiveTvChannel(channels.first, source)]);
       final hubs = await client.fetchGlobalHubs();
-      expect(hubs.single.title, 'Favourite Channels on Test playlist');
+      expect(hubs.single.title, 'Favorite Channels on Test playlist');
       final card = hubs.single.items.single;
       expect(card.kind, MediaKind.clip);
       expect(card.title, 'Channel 1 HD');

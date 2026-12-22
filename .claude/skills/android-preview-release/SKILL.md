@@ -117,6 +117,12 @@ description: Build, publish and verify Plezilo's Android preview APKs (the Silo-
   native-deps cache (CMake FetchContent sub-builds) failed with "CMakeCache.txt directory ... is different".
   The cache key now carries the drive. Job logs are readable with `gh api repos/<o>/<r>/actions/jobs/<id>/logs`.
 
+- **2.87.0:** the Kotlin unit tests run in a cloud session: install `platforms;android-36`,
+  `build-tools;36.1.0` and the NDK, write `android/local.properties`, then
+  `./gradlew :app:testDebugUnitTest --tests '*Name*' -x :app:compileFlutterBuildDebug -x :app:prepareMpvFfmpegDevelopment`
+  (the FFmpeg headers download is blocked and only native code needs it). When Maven Central answers 429,
+  point it at `https://maven-central.storage-download.googleapis.com/maven2` with a local `-I` init script.
+
 ## Release notes (change log)
 - Every release page carries a plain-language change log from `docs/silo-preview-changelog.md`
   (written for users, not developers: what they will notice, no class names or API routes).
