@@ -4,6 +4,12 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Android TV: video no longer pauses itself after a refresh-rate change:** with *Match Content Frame Rate* or *Match Content Resolution* on, some boxes (a Fire TV Cube behind an AV receiver, for one) send themselves a Pause about half a second after the TV changes mode, and playback stopped before it began. Plezilo now ignores that Pause for a few seconds after the change. The buttons on your remote still work as usual. *(the same change as Silo's Android TV app; works with every server type)*
+
+## silo-preview-2.86.0
+
+Released 2026-12-17. Android and Windows.
+
 - **Silo: a clearer message for the wrong server address:** if you type the address your Silo server uses for Jellyfin-compatible apps into *Connect to Silo*, Plezilo now says so and asks for your main Silo address, instead of saying no Silo server answered. *(Silo servers that answer this way)*
 
 ## silo-preview-2.85.0

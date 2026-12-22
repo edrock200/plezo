@@ -36,6 +36,7 @@ import com.edde746.plezy.mpv.MpvAudioPlayerPlugin
 import com.edde746.plezy.mpv.MpvPlayerPlugin
 import com.edde746.plezy.shared.AssistiveTechnologyMonitor
 import com.edde746.plezy.shared.DeviceQuirks
+import com.edde746.plezy.shared.DisplayModeSwitchGuard
 import com.edde746.plezy.shared.ThemeHelper
 import com.edde746.plezy.silopairing.SiloPairingChannel
 import com.edde746.plezy.watchnext.WatchNextPlugin
@@ -668,6 +669,7 @@ class PlezyActivity : FlutterActivity() {
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (DisplayModeSwitchGuard.shouldDrop(event)) return true
     if (isDpadKeyCode(event.keyCode)) {
       logTextInputDiag { "activity.dispatchKeyEvent before ${describeKeyEvent(event)} ${describeImeState()}" }
     }

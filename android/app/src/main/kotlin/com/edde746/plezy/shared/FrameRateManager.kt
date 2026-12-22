@@ -201,6 +201,7 @@ class FrameRateManager(
           log("ignoring unrelated display change, currentMode=${currentModeDescription()}")
           return
         }
+        DisplayModeSwitchGuard.markSwitched()
         // Unregister now so a chatty display (several events during HDMI
         // renegotiation) doesn't queue multiple settle callbacks, and let the
         // settle own the completion instead of a watchdog that would fire
@@ -356,6 +357,7 @@ class FrameRateManager(
       return
     }
     registerDisplayListener(fps, modeToUse.modeId, currentMode.modeId, extraDelayMs, onComplete)
+    DisplayModeSwitchGuard.markSwitched()
     window.attributes = window.attributes.apply { preferredDisplayModeId = modeToUse.modeId }
   }
 }
