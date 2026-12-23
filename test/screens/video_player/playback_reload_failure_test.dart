@@ -803,6 +803,32 @@ void main() {
       );
     });
 
+    testWidgets('turning Auto-play off during the countdown makes the prompt wait at the end', (tester) async {
+      await withMockPlayerChannels(
+        methodChannelName: 'com.plezy/mpv_player',
+        eventChannelName: 'com.plezy/mpv_player/events',
+        testBody: () async {
+          final (:state, :player) = await playingEpisode(tester, promptSeconds: 30);
+          final settings = await SettingsService.getInstance();
+          await playTo(tester, player, const Duration(seconds: 31));
+          await playTo(tester, player, const Duration(seconds: 29));
+          await pumpUntil(tester, () => state.debugPlayNextPromptVisibleForTesting);
+          expect(state.debugAutoPlayCountdownForTesting, 29);
+
+          await settings.write(SettingsService.autoPlayNextEpisode, false);
+          await playTo(tester, player, const Duration(seconds: 27));
+          expect(state.debugAutoPlayCountdownForTesting, -1);
+
+          player.setPosition(player.state.duration);
+          player.setCompleted(true);
+          state.debugCompleteVideoForTesting();
+          await tester.pump(const Duration(seconds: 6));
+          expect(player.openCalls, 0);
+          expect(state.debugPlayNextPromptVisibleForTesting, isTrue);
+        },
+      );
+    });
+
     testWidgets('a seek past the point, "At end" and other backends wait for the end', (tester) async {
       await withMockPlayerChannels(
         methodChannelName: 'com.plezy/mpv_player',

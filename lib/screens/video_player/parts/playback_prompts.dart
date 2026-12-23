@@ -99,8 +99,7 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
         !_episode.completionLatch.triggered) {
       _episode.completionLatch.latch();
       _episode.earlyPlayNext = false;
-      final serverStopped = _progressTracker?.stoppedByServer ?? false;
-      if (_episode.autoPlayCountdown.value >= 0 && !serverStopped) {
+      if (_autoPlayNextNow) {
         _logVideoCompleted('action=presentNext early autoplay');
         unawaited(_playNext());
         return;
@@ -168,14 +167,23 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
     }
   }
 
+  /// Whether the next episode may start by itself right now. Read each time:
+  /// Auto-play can be switched in the player's settings while the Play Next
+  /// prompt counts down.
+  bool get _autoPlayNextNow =>
+      !(_progressTracker?.stoppedByServer ?? false) &&
+      (SettingsService.instanceOrNull?.read(SettingsService.autoPlayNextEpisode) ?? false);
+
   /// A position tick of the playing stream: opens a Silo episode's Play Next
   /// prompt when playback crosses the Show Next Up point (Silo Android #994),
   /// and keeps an early prompt's countdown on the playback time left.
   void _onSiloNextUpPosition({required Duration previous, required Duration position, required Duration duration}) {
     if (_episode.earlyPlayNext && _episode.showPlayNextDialog) {
-      if (_episode.autoPlayCountdown.value >= 0) {
-        _episode.autoPlayCountdown.value = SiloNextUpPrompt.countdownSeconds(position: position, duration: duration);
-      }
+      _episode.autoPlayCountdown.value = SiloNextUpPrompt.countdownFor(
+        autoPlay: _autoPlayNextNow,
+        position: position,
+        duration: duration,
+      );
       return;
     }
     final seconds = _siloNextUpPromptSeconds;
@@ -287,6 +295,12 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
       // would start the next episode behind the viewer's back; the countdown
       // holds until they return.
       if (_playNextPromptOutOfSight()) return;
+      // Auto-play was turned off during the countdown: the prompt waits.
+      if (!(SettingsService.instanceOrNull?.read(SettingsService.autoPlayNextEpisode) ?? true)) {
+        timer.cancel();
+        _episode.autoPlayCountdown.value = -1;
+        return;
+      }
       final nextCountdown = _episode.autoPlayCountdown.value - 1;
       _episode.autoPlayCountdown.value = nextCountdown;
       if (nextCountdown <= 0) {

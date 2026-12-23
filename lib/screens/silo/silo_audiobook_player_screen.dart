@@ -120,11 +120,14 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
     FocusNode? right,
     bool large = false,
     bool autofocus = false,
+    bool dimmed = false,
   }) {
+    // A dimmed button looks disabled but keeps D-pad focus, so the remote is
+    // not left without a target when it dims under it.
     return FocusableButton(
       focusNode: node,
       autofocus: autofocus,
-      onPressed: onPressed,
+      onPressed: dimmed ? () {} : onPressed,
       onNavigateLeft: left?.requestFocus,
       onNavigateRight: right?.requestFocus,
       onNavigateDown: _speed.requestFocus,
@@ -132,7 +135,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
       child: IconButton(
         tooltip: label,
         iconSize: large ? 56 : 32,
-        onPressed: onPressed,
+        onPressed: dimmed ? null : onPressed,
         icon: AppIcon(icon, fill: 1, semanticLabel: label),
       ),
     );
@@ -283,6 +286,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                         icon: Symbols.skip_next_rounded,
                         label: t.siloAudio.nextChapter,
                         onPressed: hasChapters ? () => unawaited(_player.nextChapter()) : null,
+                        dimmed: hasChapters && !_player.hasNextChapter,
                         left: _forward,
                       ),
                     ],

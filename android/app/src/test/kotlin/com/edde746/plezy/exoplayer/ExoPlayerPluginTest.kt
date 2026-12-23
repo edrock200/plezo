@@ -284,7 +284,7 @@ class ExoPlayerPluginTest {
     // mpv received exactly the newest open, with its play intent; neither the
     // failed Exo URI nor the superseded episode was ever loaded.
     assertEquals(listOf("https://example.test/episode-3.mkv"), loads.map { it[1] })
-    assertEquals("pause=no", loads.single()[4].split(",")[1])
+    assertEquals(listOf("pause=no"), loads.single()[4].split(",").filter { it.startsWith("pause=") })
     assertEquals(listOf("backend-switched", "file-loaded"), sink.eventNames)
 
     // The fallback owns subsequent opens: they reach mpv directly, without
@@ -297,7 +297,7 @@ class ExoPlayerPluginTest {
     awaitCompletion(next)
     assertEquals(null, next.errorCode)
     assertEquals("https://example.test/episode-4.mkv", loads.last()[1])
-    assertEquals("pause=yes", loads.last()[4].split(",")[1])
+    assertEquals(listOf("pause=yes"), loads.last()[4].split(",").filter { it.startsWith("pause=") })
     assertEquals(listOf("backend-switched", "file-loaded"), sink.eventNames)
 
     val disposeResult = RecordingResult()
@@ -685,7 +685,7 @@ class ExoPlayerPluginTest {
     // The load itself carries the hold; the stale deferred resume must not
     // undo it with a late pause write.
     assertEquals("https://example.test/video.mkv", loads.single()[1])
-    assertEquals("pause=yes", loads.single()[4].split(",")[1])
+    assertEquals(listOf("pause=yes"), loads.single()[4].split(",").filter { it.startsWith("pause=") })
     assertFalse(awaitPauseWriteCount(writes, 1))
     core.dispose()
   }
@@ -715,7 +715,7 @@ class ExoPlayerPluginTest {
     // The new load carries the play intent; the earlier hold is not replayed
     // as a separate pause write before or after it.
     assertEquals("https://example.test/video.mkv", loads.single()[1])
-    assertEquals("pause=no", loads.single()[4].split(",")[1])
+    assertEquals(listOf("pause=no"), loads.single()[4].split(",").filter { it.startsWith("pause=") })
     assertFalse(awaitPauseWriteCount(writes, 1))
     assertEquals(emptyList<Pair<String, String>>(), writes.filter { it.first == "pause" })
     core.dispose()

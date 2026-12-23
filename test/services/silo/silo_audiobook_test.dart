@@ -301,7 +301,7 @@ void main() {
       expect(timeline.chapterIndexAt(100), 1); // a boundary belongs to the later chapter
       expect(timeline.chapterIndexAt(699), 3);
       expect(timeline.nextChapterTarget(50), 100);
-      expect(timeline.nextChapterTarget(600), 550); // last chapter: its own start
+      expect(timeline.nextChapterTarget(600), isNull); // last chapter: nowhere to go (#1336)
       expect(timeline.previousChapterTarget(310), 300); // 10 s in: restart it
       expect(timeline.previousChapterTarget(302), 100); // 2 s in: the previous one
       expect(timeline.previousChapterTarget(2), 0); // the first: its start
@@ -711,6 +711,31 @@ void main() {
         p.play(); // listen again from the start
         async.flushMicrotasks();
         expect(backend.starts.last, ('b11', 0.0));
+        p.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('Next Chapter does nothing in the last chapter, and a new chapter tells the page', () {
+      fakeAsync((async) {
+        final p = player(position: 500);
+        p.start();
+        async.flushMicrotasks();
+        expect(p.hasNextChapter, isTrue);
+        var notified = 0;
+        p.addListener(() => notified++);
+        engine.positionTo(const Duration(seconds: 210)); // 510: same chapter
+        async.flushMicrotasks();
+        expect(notified, 0);
+        engine.positionTo(const Duration(seconds: 255)); // 555: the last chapter
+        async.flushMicrotasks();
+        expect(notified, 1);
+        expect(p.hasNextChapter, isFalse);
+        final seeks = engine.seeks.length;
+        p.nextChapter();
+        async.flushMicrotasks();
+        expect(engine.seeks.length, seeks);
+        expect(p.bookSeconds, 555);
         p.dispose();
         async.flushMicrotasks();
       });

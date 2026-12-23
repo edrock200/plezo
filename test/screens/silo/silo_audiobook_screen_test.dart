@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +60,26 @@ Widget _wrap(Widget child) => TranslationProvider(
   ),
 );
 
+/// Holds the write of the listening place until [saved] completes.
+class _SlowSaveBackend extends FakeSiloAudiobookBackend {
+  _SlowSaveBackend(super.detail);
+
+  final saved = Completer<void>();
+  int fetches = 0;
+
+  @override
+  Future<SiloAudiobookDetail> fetchAudiobook(String id) async {
+    fetches++;
+    return saved.isCompleted ? _detail(position: syncs.last.$1) : detail;
+  }
+
+  @override
+  Future<void> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
+    await super.syncBookProgress(bookId, bookSeconds, totalSeconds);
+    await saved.future;
+  }
+}
+
 void main() {
   setUp(() {
     resetSharedPreferencesForTest();
@@ -104,6 +126,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.siloAudio.play), findsOneWidget);
     expect(find.text(t.siloAudio.startOver), findsNothing);
+  });
+
+  testWidgets('leaving the player reads the book again only after its place is saved', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = _SlowSaveBackend(_detail(position: 400));
+    final engine = FakeSiloAudiobookEngine();
+    await tester.pumpWidget(
+      _wrap(
+        SiloAudiobookScreen(
+          item: _item,
+          backendOverride: backend,
+          playerOverride: (detail) => SiloAudiobookPlayer(
+            backend: backend,
+            detail: detail,
+            engineFactory: () => engine,
+            claimAudio: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(backend.fetches, 1);
+    await tester.tap(find.text(t.siloAudio.resumeAt(time: '6:40')));
+    await tester.pumpAndSettle();
+    engine.positionTo(const Duration(seconds: 260)); // 9:20, in the last chapter
+    await tester.pumpAndSettle();
+    expect(find.text('Part 2 end'), findsOneWidget);
+    final next = tester.widget<IconButton>(
+      find.ancestor(of: find.byTooltip(t.siloAudio.nextChapter), matching: find.byType(IconButton)).first,
+    );
+    expect(next.onPressed, isNull, reason: 'no chapter after the last one');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(backend.fetches, 1, reason: 'the place is still being saved');
+    backend.saved.complete();
+    await tester.pumpAndSettle();
+    expect(backend.fetches, 2);
+    expect(find.text(t.siloAudio.resumeAt(time: '9:20')), findsOneWidget);
   });
 
   testWidgets('the player shows the chapter, plays and pauses, and says when an administrator ended it', (

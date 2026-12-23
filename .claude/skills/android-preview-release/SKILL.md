@@ -122,6 +122,10 @@ description: Build, publish and verify Plezilo's Android preview APKs (the Silo-
   `./gradlew :app:testDebugUnitTest --tests '*Name*' -x :app:compileFlutterBuildDebug -x :app:prepareMpvFfmpegDevelopment`
   (the FFmpeg headers download is blocked and only native code needs it). When Maven Central answers 429,
   point it at `https://maven-central.storage-download.googleapis.com/maven2` with a local `-I` init script.
+- **2.88.0:** Robolectric downloads its Android jars itself, so it needs the mirror too: set the system property
+  `robolectric.dependency.repo.url` on every `Test` task in an init script. A `classMethod FAILED` with "Failed to
+  fetch maven artifact" is that download, not the code. After an ExoPlayer change run
+  `--tests 'com.edde746.plezy.exoplayer.*'`.
 
 ## Release notes (change log)
 - Every release page carries a plain-language change log from `docs/silo-preview-changelog.md`

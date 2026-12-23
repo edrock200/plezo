@@ -270,7 +270,10 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   void _onEnginePosition(Duration local) {
     final part = _part;
     if (_closing || part == null || _stream == null || _loading) return;
+    final chapter = chapterIndex;
     _bookSeconds.value = timeline.clamp(part.offsetSeconds + local.inMilliseconds / 1000.0);
+    // The page names the chapter and dims Next Chapter in the last one.
+    if (chapterIndex != chapter) notifyListeners();
   }
 
   void _onEnginePlaying(bool playing) {
@@ -464,7 +467,13 @@ class SiloAudiobookPlayer extends ChangeNotifier {
 
   Future<void> skip(double deltaSeconds) => seekTo(bookSeconds + deltaSeconds);
 
-  Future<void> nextChapter() => seekTo(timeline.nextChapterTarget(bookSeconds));
+  bool get hasNextChapter => timeline.nextChapterTarget(bookSeconds) != null;
+
+  /// Does nothing in the last chapter.
+  Future<void> nextChapter() async {
+    final target = timeline.nextChapterTarget(bookSeconds);
+    if (target != null) await seekTo(target);
+  }
 
   Future<void> previousChapter() => seekTo(timeline.previousChapterTarget(bookSeconds));
 

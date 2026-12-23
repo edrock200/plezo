@@ -217,11 +217,11 @@ class SiloAudiobookTimeline {
     return index;
   }
 
-  /// "Next chapter": the next chapter's start; on the last chapter its own.
-  double nextChapterTarget(double seconds) {
-    if (chapters.isEmpty) return clamp(seconds);
-    final current = chapterIndexAt(seconds);
-    return chapters[current + 1 < chapters.length ? current + 1 : current].startSeconds;
+  /// "Next chapter": the next chapter's start, or null in the last chapter
+  /// (or without chapters), where there is nowhere to go (Silo Android #1336).
+  double? nextChapterTarget(double seconds) {
+    final next = chapterIndexAt(seconds) + 1;
+    return chapters.isEmpty || next >= chapters.length ? null : chapters[next].startSeconds;
   }
 
   /// "Previous chapter": restart the current chapter when more than

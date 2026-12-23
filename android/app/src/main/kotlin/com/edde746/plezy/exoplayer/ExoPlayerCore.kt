@@ -779,7 +779,7 @@ class ExoPlayerCore(private val activity: Activity) :
         }.toTypedArray()
       }
 
-      val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory!!, wrappedExtractorsFactory)
+      val mediaSourceFactory = DefaultMediaSourceFactory(ReadAheadDataSource.Factory(dataSourceFactory!!), wrappedExtractorsFactory)
         .setSubtitleParserFactory(subtitleParserFactory)
       playbackMediaSourceFactory = mediaSourceFactory
 

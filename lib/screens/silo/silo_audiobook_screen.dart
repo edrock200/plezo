@@ -24,7 +24,7 @@ import 'silo_audiobook_player_screen.dart';
 /// `AudioDetailScreen`): cover, authors and narrators, Play / Resume and
 /// Start over, the chapters (each starts the book there) and the parts.
 class SiloAudiobookScreen extends StatefulWidget {
-  const SiloAudiobookScreen({super.key, required this.item, this.backendOverride, this.client});
+  const SiloAudiobookScreen({super.key, required this.item, this.backendOverride, this.client, this.playerOverride});
 
   /// The book's card (a [MediaItem] of kind album, `raw['type'] == 'audiobook'`).
   final MediaItem item;
@@ -32,6 +32,9 @@ class SiloAudiobookScreen extends StatefulWidget {
   /// Tests inject the server calls; the app uses the item's [SiloClient].
   final SiloAudiobookBackend? backendOverride;
   final MediaServerClient? client;
+
+  /// Tests inject a player without the native engine.
+  final SiloAudiobookPlayer Function(SiloAudiobookDetail detail)? playerOverride;
 
   @override
   State<SiloAudiobookScreen> createState() => _SiloAudiobookScreenState();
@@ -113,20 +116,25 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
     final detail = _detail;
     final backend = _backend;
     if (detail == null || backend == null || detail.timeline == null) return;
-    final player = SiloAudiobookPlayer(
-      backend: backend,
-      detail: detail,
-      mediaItem: widget.item,
-      client: _client,
-      engineFactory: MpvSiloAudiobookEngine.new,
-      mediaControlsFactory: MediaControlsManager.new,
-    );
+    final player =
+        widget.playerOverride?.call(detail) ??
+        SiloAudiobookPlayer(
+          backend: backend,
+          detail: detail,
+          mediaItem: widget.item,
+          client: _client,
+          engineFactory: MpvSiloAudiobookEngine.new,
+          mediaControlsFactory: MediaControlsManager.new,
+        );
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SiloAudiobookPlayerScreen(player: player, startAtSeconds: atSeconds),
       ),
     );
-    // The player wrote the position: read the book again for Resume.
+    // Read the book again for Resume, once the player has written where it
+    // stopped: its own dispose runs only after the page's exit animation, and
+    // a read before that brings back an older place.
+    await player.close().timeout(const Duration(seconds: 5), onTimeout: () {});
     if (mounted) unawaited(_load());
   }
 

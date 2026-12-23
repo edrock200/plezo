@@ -51,6 +51,12 @@ abstract final class SiloNextUpPrompt {
     return previous < promptStart && position >= promptStart;
   }
 
+  /// [countdownSeconds] while auto-play is on, or -1 (the prompt waits for the
+  /// viewer) while it is off. Asked again on every tick, so turning Auto-play
+  /// off or on during the countdown counts at once (Silo Android #1325).
+  static int countdownFor({required bool autoPlay, required Duration position, required Duration duration}) =>
+      autoPlay ? countdownSeconds(position: position, duration: duration) : -1;
+
   /// The countdown an early prompt shows: the playback time left, so it
   /// freezes on pause and grows on a backward seek (Silo's apps advance only
   /// when the stream ends).

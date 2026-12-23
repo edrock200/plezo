@@ -4,6 +4,13 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Android: big MKV films start and seek faster:** a film with dozens of subtitle tracks carries a seek index of several MB, which Plezilo read a few bytes at a time. On a slow TV box that could keep the film loading for many seconds. It now reads the index in larger pieces. *(ExoPlayer player; the same idea as Silo's Android app; works with every server type)*
+- **Turning Auto-play off during the countdown now counts:** if you switch Auto-play off while *Play Next* is counting down, the next episode no longer starts by itself. The prompt waits for you. *(every server type)*
+- **Silo audiobooks:**
+  - *Next chapter* in the last chapter used to jump back to that chapter's start. It now does nothing, and the button is dimmed.
+  - The chapter name and "Chapter 3 of 12" now follow along as you listen.
+  - When you leave the player, *Resume* on the book's page now shows the place where you stopped, not an older one.
+
 ## silo-preview-2.87.0
 
 Released 2026-12-22. Android and Windows.

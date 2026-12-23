@@ -96,6 +96,17 @@ void main() {
     expect(SiloNextUpPrompt.countdownSeconds(position: duration + const Duration(seconds: 1), duration: duration), 0);
   });
 
+  test('countdownFor follows Auto-play as it is now (#1325)', () {
+    const duration = Duration(minutes: 40);
+    int countdown(bool autoPlay) => SiloNextUpPrompt.countdownFor(
+      autoPlay: autoPlay,
+      position: duration - const Duration(seconds: 12),
+      duration: duration,
+    );
+    expect(countdown(true), 12);
+    expect(countdown(false), -1);
+  });
+
   test('secondsFromEffective reads the value from any layer', () {
     expect(SiloNextUpPrompt.secondsFromEffective(_effective(10)), 10);
     expect(SiloNextUpPrompt.secondsFromEffective(_effective(0, source: 'default')), 0);
