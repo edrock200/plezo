@@ -79,7 +79,7 @@ class ConnectionRegistry {
     appLogger.d('ConnectionRegistry: upserted ${connection.kind.id}/${connection.id}');
   }
 
-  /// Store the token pair (and admin role) a live Silo client reports in
+  /// Store the token pair, admin role and profile picture a live Silo client reports in
   /// [updated], and nothing else: the stored row keeps its address, profile
   /// token and every other field, which an edit may have changed since the
   /// client was built.
@@ -105,6 +105,7 @@ class ConnectionRegistry {
         accessTokenExpiresAt: updated.accessTokenExpiresAt,
         accessTokenLifetimeSeconds: updated.accessTokenLifetimeSeconds,
         isAdministrator: updated.isAdministrator,
+        profileAvatarUrl: updated.profileAvatarUrl,
       );
       if (hasSameConfig(current, next)) return true;
       await _writeRow(next, createdAt: existing.createdAt);

@@ -409,6 +409,49 @@ void main() {
     expect(c.ownsRefreshToken('ref-2'), isTrue);
   });
 
+  test('a health check renews the profile picture link, at most hourly', () async {
+    Object? avatar = '/api/v2/profile-avatars/farm-cow.r1.png?sig=a';
+    var failProfiles = true;
+    http.Response answer(http.Request request) {
+      if (!request.url.path.endsWith('/profiles')) return _json({'role': 'user'});
+      if (failProfiles) return _problem(500, 'internal_error');
+      return _json({
+        'items': [
+          {'id': 'someone-else', 'name': 'Sam', 'avatar_url': '/other.png'},
+          {'id': _connection().profileId, 'name': 'Laura', 'avatar_url': avatar},
+        ],
+      });
+    }
+
+    final c = client((request) async => answer(request));
+    final saved = <String?>[];
+    c.onConnectionUpdated = (connection) => saved.add(connection.profileAvatarUrl);
+    int reads() => requests.where((r) => r.url.path.endsWith('/profiles')).length;
+
+    expect(await c.checkHealth(), HealthStatus.online);
+    await pumpEventQueue();
+    expect(saved, isEmpty, reason: 'a failed read keeps the saved picture');
+
+    failProfiles = false;
+    await c.checkHealth(); // a failed read is tried again
+    await pumpEventQueue();
+    expect(saved, ['https://silo.example.com/api/v2/profile-avatars/farm-cow.r1.png?sig=a']);
+    final before = reads();
+    await c.checkHealth();
+    await pumpEventQueue();
+    expect(reads(), before);
+
+    avatar = null; // removed on the server
+    final other = client(
+      (request) async => answer(request),
+      connection: _connection().copyWith(profileAvatarUrl: 'https://silo.example.com/old.png'),
+    );
+    other.onConnectionUpdated = (connection) => saved.add(connection.profileAvatarUrl);
+    await other.checkHealth();
+    await pumpEventQueue();
+    expect(saved.last, '');
+  });
+
   test('a refused refresh reports an auth error from the health probe', () async {
     final c = client((request) async {
       if (request.url.path.endsWith('/auth/refresh')) return _problem(401, 'session_expired');

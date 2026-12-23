@@ -194,7 +194,7 @@ class SiloClient
   /// or rotated away from).
   bool ownsRefreshToken(String refreshToken) => _knownRefreshTokens.contains(refreshToken);
 
-  /// Persists connection changes (rotated tokens, admin role). Wired by
+  /// Persists connection changes (rotated tokens, admin role, profile picture). Wired by
   /// `MultiServerManager`.
   FutureOr<void> Function(SiloConnection connection)? onConnectionUpdated;
 
@@ -399,6 +399,35 @@ class SiloClient
     return status;
   }
 
+  DateTime? _profilePictureReadAt;
+
+  /// Read this profile's picture link again, at most once an hour while the
+  /// server answers. Silo signs the links of uploaded and farm pictures
+  /// (silo-android #1461) and they expire, so the one saved at sign-in would
+  /// leave the profile on its initials; it also follows a changed picture. An
+  /// empty link is a profile whose picture was removed.
+  Future<void> _refreshProfilePicture() async {
+    final readAt = _profilePictureReadAt;
+    if (readAt != null && DateTime.now().difference(readAt) < const Duration(hours: 1)) return;
+    _profilePictureReadAt = DateTime.now();
+    try {
+      final data = await _api.getJson('/api/v2/profiles', profile: false, timeout: const Duration(seconds: 10));
+      for (final row in _itemsOf(data)) {
+        if (row['id']?.toString() != _connection.profileId) continue;
+        final link = row['avatar_url'];
+        final url = link is String && link.isNotEmpty ? _api.resolveUrl(link) : '';
+        if (url == (_connection.profileAvatarUrl ?? '')) return;
+        _connection = _connection.copyWith(profileAvatarUrl: url);
+        await onConnectionUpdated?.call(_connection);
+        return;
+      }
+    } catch (e) {
+      // The saved picture stays; the next health check asks again.
+      _profilePictureReadAt = null;
+      appLogger.d('SiloClient: profile picture not refreshed', error: e.runtimeType);
+    }
+  }
+
   Future<HealthStatus> _probeHealth() async {
     try {
       final response = await _api.request(
@@ -422,6 +451,7 @@ class SiloClient
             }
           }
         }
+        unawaited(_refreshProfilePicture());
         return HealthStatus.online;
       }
       // Only a refused refresh means the user must sign in again. A 401

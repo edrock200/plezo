@@ -170,6 +170,17 @@ void main() {
       isAdministrator: true,
     );
 
+    test('stores a renewed profile picture link', () async {
+      await registry.upsert(_connection());
+      const url = 'https://silo.example.com/api/v2/profile-avatars/farm-cow.r1.png?sig=b';
+      final written = await registry.updateSiloSession(
+        _connection().copyWith(profileAvatarUrl: url),
+        ownsRefreshToken: (_) => true,
+      );
+      expect(written, isTrue);
+      expect((await registry.list()).whereType<SiloConnection>().single.profileAvatarUrl, url);
+    });
+
     test('stores only the tokens and admin role, keeping an address edited meanwhile, encrypted', () async {
       final client = _connection();
       await registry.upsert(client.copyWith(baseUrl: 'https://new.example.com'));
