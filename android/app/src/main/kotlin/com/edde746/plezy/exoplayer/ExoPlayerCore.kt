@@ -1272,6 +1272,10 @@ class ExoPlayerCore(private val activity: Activity) :
       subtitleView?.setCues(emptyList())
       bitmapSubtitleView?.setCues(emptyList())
       assSubtitleView?.invalidateSubtitles()
+    } else if (hasSelectedText && assHandler?.track == null) {
+      // Switched to a track libass does not draw (or whose script is still
+      // loading): blank the previous one now, also while paused.
+      assSubtitleView?.invalidateSubtitles()
     }
     hadSelectedTextTrack = hasSelectedText
 

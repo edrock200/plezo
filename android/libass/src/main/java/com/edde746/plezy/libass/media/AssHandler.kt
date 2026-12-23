@@ -53,6 +53,14 @@ internal class AssFontStore {
 }
 
 /**
+ * The loaded track of the selected format, or null while its script has not arrived.
+ *
+ * Without external subtitles the format id is the track's own; with them media3 prefixes it
+ * ("1:1"), so the id after the colon counts.
+ */
+internal fun <T : Any> loadedTrackFor(formatId: String?, loaded: Map<String, T>): T? = formatId?.let { loaded[it.substringAfter(":")] }
+
+/**
  * Handles ASS subtitle rendering and integration with ExoPlayer.
  *
  * This class listens to ExoPlayer events and manages the creation, selection, and rendering of ASS
@@ -196,20 +204,20 @@ class AssHandler(
   }
 
   private fun updateTrack() {
-    val track = availableTracks.firstNotNullOfOrNull {
-      // When media without external subtitles, format id will not change.
-      // When media with external subtitles, format will become like 1:1 .
-      // So to compat both situation, we extract the actual id after the colon.
-      if (format?.id?.substringAfter(":") == it.key) {
-        it.value
-      } else {
-        null
-      }
+    val track = loadedTrackFor(format?.id, availableTracks)
+    if (this.track == track) return
+
+    this.track = track
+    if (track == null) {
+      // The selected script is still on its way: an external file the server
+      // extracts first can take a minute. Draw nothing meanwhile rather than
+      // the previous track (Silo Android #1554); createTrack picks it up.
+      Log.i("AssHandler", "subtitle track not loaded yet: $format")
+      render?.setTrack(null)
+      return
     }
-    if (track == null || this.track == track) return
 
     Log.i("AssHandler", "subtitle track changed to $format")
-    this.track = track
     val render = requireNotNull(render)
     applyRenderState(render)
     render.setTrack(track)

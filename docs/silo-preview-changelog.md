@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Android: no more wrong subtitles while the new ones load:** when you switched to another styled (ASS/SSA) subtitle track, the old one stayed on screen until the new one had arrived, which can take a minute when the server has to extract it first. The old subtitles now disappear at once, and the new ones show as soon as they are ready. *(ExoPlayer player; the same change as Silo's Android app; works with every server type)*
+
 ## silo-preview-2.89.0
 
 Released 2026-12-23. Android and Windows.
