@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.89.0
+
+Released 2026-12-23. Android and Windows.
+
 - **Silo: profile pictures stay up to date:** Plezilo now renews the link to your Silo profile's picture while it is connected. The link saved at sign-in can expire, which left the profile with just its initial. A picture you change or remove on the server now shows in Plezilo too. *(Silo servers only)*
 
 ## silo-preview-2.88.0
