@@ -202,5 +202,13 @@ sealed class PlayerLog with _$PlayerLog {
 
 @freezed
 sealed class Media with _$Media {
-  const factory Media(String uri, {Map<String, String>? headers, Duration? start}) = _Media;
+  const factory Media(
+    String uri, {
+    Map<String, String>? headers,
+    Duration? start,
+
+    /// A media server's own file, which may be asked for in several ranges at
+    /// once: not a conversion, a live stream or an IPTV provider's file.
+    @Default(false) bool isDirectFile,
+  }) = _Media;
 }

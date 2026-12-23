@@ -75,6 +75,7 @@ class ExoPlayerPlugin :
     val isLive: Boolean,
     val externalSubtitles: List<Map<String, Any?>>?,
     val contentFrameRate: Float,
+    val isDirectFile: Boolean,
     private val result: MethodChannel.Result?
   ) {
     private val completed = AtomicBoolean(false)
@@ -425,6 +426,7 @@ class ExoPlayerPlugin :
       isLive = isLive,
       externalSubtitles = externalSubtitles?.map { it.toMap() },
       contentFrameRate = contentFrameRate,
+      isDirectFile = call.argument<Boolean>("isDirectFile") ?: false,
       result = result
     )
     terminalEventGeneration = null
@@ -485,7 +487,8 @@ class ExoPlayerPlugin :
         mediaGeneration = request.mediaGeneration,
         isLive = isLive,
         externalSubtitleList = request.externalSubtitles,
-        contentFrameRate = request.contentFrameRate
+        contentFrameRate = request.contentFrameRate,
+        isDirectFile = request.isDirectFile
       )
       request.success()
     }
@@ -1478,6 +1481,7 @@ class ExoPlayerPlugin :
       externalSubtitles = currentExternalSubtitles?.map { it.toMap() },
       // The mpv fallback core paces frames itself; the rate only gates ExoPlayer tunneling.
       contentFrameRate = -1f,
+      isDirectFile = false,
       result = null
     )
     fallbackInProgress = true

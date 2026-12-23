@@ -225,6 +225,9 @@ class ExoPlayerCore(private val activity: Activity) :
   // can detect the transition to "no subtitle" and clear the painted overlays (#1387).
   private var hadSelectedTextTrack: Boolean = false
   private var httpDataSourceFactory: HttpDataSource.Factory? = null
+
+  /** The open media when it is a server's own file, for [FastStartDataSource]; read on loading threads. */
+  @Volatile private var directFileUri: String? = null
   private var dataSourceFactory: DefaultDataSource.Factory? = null
   private var trackSelector: DefaultTrackSelector? = null
   private var tunnelingUserEnabled: Boolean = true
@@ -779,7 +782,8 @@ class ExoPlayerCore(private val activity: Activity) :
         }.toTypedArray()
       }
 
-      val mediaSourceFactory = DefaultMediaSourceFactory(ReadAheadDataSource.Factory(dataSourceFactory!!), wrappedExtractorsFactory)
+      val fastStartFactory = FastStartDataSource.Factory(dataSourceFactory!!) { it.toString() == directFileUri }
+      val mediaSourceFactory = DefaultMediaSourceFactory(ReadAheadDataSource.Factory(fastStartFactory), wrappedExtractorsFactory)
         .setSubtitleParserFactory(subtitleParserFactory)
       playbackMediaSourceFactory = mediaSourceFactory
 
@@ -3406,7 +3410,8 @@ class ExoPlayerCore(private val activity: Activity) :
     mediaGeneration: Int,
     isLive: Boolean = false,
     externalSubtitleList: List<Map<String, Any?>>? = null,
-    contentFrameRate: Float = -1f
+    contentFrameRate: Float = -1f,
+    isDirectFile: Boolean = false
   ) {
     if (!isInitialized) return
 
@@ -3454,6 +3459,7 @@ class ExoPlayerCore(private val activity: Activity) :
     currentMediaGeneration = mediaGeneration
     terminalErrorGeneration = null
     currentMediaUri = uri
+    directFileUri = if (isDirectFile && !isLive) uri else null
     currentHeaders = headers
     currentMediaIsLive = isLive
     resetPlaybackProgress(startPositionMs)

@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Android: films start sooner over the internet (ExoPlayer player):** a film's seek index often sits at the end of the file, so the player had to ask for the start, then the end, then the start again before the first picture. Plezilo now asks for the end together with the start and carries on where it was. Large indexes, as many MP4 files have, arrive over several connections at once. MKV films gain the most, MP4 less. It applies to original files from your own servers when they are not on your home network; conversions, Live TV and IPTV are unchanged. *(Needs the ExoPlayer player in Settings; the default mpv player is not affected)*
+
 ## silo-preview-2.90.0
 
 Released 2026-12-23. Android and Windows.

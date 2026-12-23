@@ -17,7 +17,10 @@ import '../test_helpers/prefs.dart';
 ///
 /// Losing it is silent — the native default is "unknown", which keeps stock behaviour and
 /// simply never applies the fix.
-Future<MethodCall> _captureOpen({required Future<void> Function(PlayerAndroid player) configure}) async {
+Future<MethodCall> _captureOpen({
+  required Future<void> Function(PlayerAndroid player) configure,
+  Media media = const Media('https://example.test/a.mkv'),
+}) async {
   late MethodCall open;
   await withMockPlayerChannels(
     methodChannelName: 'com.plezy/exo_player',
@@ -30,7 +33,7 @@ Future<MethodCall> _captureOpen({required Future<void> Function(PlayerAndroid pl
       final player = PlayerAndroid();
       try {
         await configure(player);
-        await player.open(const Media('https://example.test/a.mkv'), play: false);
+        await player.open(media, play: false);
       } finally {
         await player.dispose();
       }
@@ -48,6 +51,17 @@ void main() {
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     await SettingsService.getInstance();
+  });
+
+  test('only a file marked as direct may be fetched in parallel by the native side', () async {
+    final plain = await _captureOpen(configure: (_) async {});
+    final direct = await _captureOpen(
+      configure: (_) async {},
+      media: const Media('https://example.test/a.mkv', isDirectFile: true),
+    );
+
+    expect(_args(plain)['isDirectFile'], isFalse);
+    expect(_args(direct)['isDirectFile'], isTrue);
   });
 
   test('the metadata frame rate reaches the native open call', () async {

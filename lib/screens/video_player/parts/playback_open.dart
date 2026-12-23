@@ -880,6 +880,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
     required String videoUrl,
     required bool isTranscoding,
     required bool isLocalMedia,
+    required String? playMethod,
     required MediaVersion? selectedVersion,
     required PlaybackOpenTiming timing,
     required PlaybackOpenOutcome outcome,
@@ -901,7 +902,17 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
     );
     if (!shouldContinue()) return const _MediaOpenResult(didOpen: false);
 
-    final media = Media(videoUrl, start: timing.mediaStart, headers: headers);
+    final media = Media(
+      videoUrl,
+      start: timing.mediaStart,
+      headers: headers,
+      isDirectFile: allowsParallelRequests(
+        backend: _currentMetadata.backend,
+        isRemoteVod: !isLocalMedia && !widget.isLive,
+        isTranscoding: isTranscoding,
+        playMethod: playMethod,
+      ),
+    );
     final sidecarOpenGuard = MpvSidecarOpenGuard.armIfNeeded(outcome: outcome, subtitles: externalSubtitlesAtOpen);
     // Both call sites check [shouldContinue] on the statement before, with no
     // await in between, so this closure does not re-check: a staleness signal
@@ -1140,6 +1151,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
         videoUrl: result.videoUrl!,
         isTranscoding: result.isTranscoding,
         isLocalMedia: isLocalMedia,
+        playMethod: result.playMethod,
         selectedVersion: result.selectedVersion,
         timing: openTiming,
         outcome: outcome,

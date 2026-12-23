@@ -905,3 +905,10 @@ PIN length (matches Silo's apps). Open follow-ups: an edit screen for an existin
   logout. (Linux packaging was renamed to `com.edrock200.plezilo` / `plezilo` on 2026-11-12.)
 
 - Profile tracks on movies (2026-11-12, the user's request): `_seriesStartAudio` / `_seriesStartSubtitle` apply the watch detail's `effective_audio_track_index` / `effective_subtitle_*` to movies too (`profileTracks`: not extras). Since 2.63.0 a movie's player picks are PUT under the movie's content id too (pending picks apply to its next start). Plezilo's Default subtitles setting (TrackSelectionPriority.appDefault, 1b) still runs before the server's selection (priority 2).
+
+## Faster start in ExoPlayer (`FastStartDataSource.kt`, all server types)
+Our own answer to Silo Android #1518 / #1521: a data source below the extractors that asks for the last 128 KiB together
+with the start, keeps the first request open while the index is read, and splits a large index over several requests. The
+extractor always gets the file's own bytes; anything unexpected falls back to a plain request. It takes part only when Dart
+marks the media `isDirectFile` (`allowsParallelRequests`: never conversions, live or IPTV) and the host is not a home address.
+Logcat tag `FastStart`. Not ported: Silo's reading of only part of an MP4's `moov`, so large MP4 indexes still load whole.
