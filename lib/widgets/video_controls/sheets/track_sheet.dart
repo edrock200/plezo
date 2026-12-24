@@ -435,6 +435,13 @@ class _SubtitleColumn extends StatelessWidget {
           language: track.language,
           codec: track.codec,
           forced: track.isForced,
+          hearingImpaired:
+              findPlexTrackForMpvSubtitle(
+                track,
+                trackControlsState.sourceSubtitleTracks,
+                allMpvTracks: tracks,
+              )?.hearingImpaired ??
+              false,
           index: trackIndex,
         );
 

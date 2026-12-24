@@ -1,4 +1,5 @@
 import '../../utils/language_codes.dart';
+import '../../utils/track_label_builder.dart';
 import 'silo_subtitles.dart';
 
 /// Audio and subtitle choices Silo remembers for a whole series (Silo Android
@@ -150,6 +151,31 @@ class SiloTrackPrefs {
     return dash < 0 ? primary : '$primary${tag.substring(dash)}';
   }
 
+  static const _chineseScripts = {
+    'hans': 'hans',
+    'cn': 'hans',
+    'sg': 'hans',
+    'hant': 'hant',
+    'tw': 'hant',
+    'hk': 'hant',
+    'mo': 'hant',
+  };
+
+  /// Whether two tags name the same regional or written variant, however they
+  /// are spelled (`pt-BR` = `por_br`). A Chinese region counts as the script
+  /// it writes: files say `zh-TW` where a setting says `zh-Hant`.
+  static bool sameLanguageVariant(Object? a, Object? b) {
+    String? variant(Object? value) {
+      final tag = _comparableTag(value);
+      if (tag == null || !tag.startsWith('zh-')) return tag;
+      final script = tag.split('-').skip(1).map((part) => _chineseScripts[part]).nonNulls.firstOrNull;
+      return script == null ? tag : 'zh-$script';
+    }
+
+    final first = variant(a);
+    return first != null && first == variant(b);
+  }
+
   static bool _sameText(Object? a, Object? b) =>
       (a?.toString().trim().toLowerCase() ?? '') == (b?.toString().trim().toLowerCase() ?? '');
 
@@ -270,15 +296,21 @@ class SiloTrackPrefs {
       // Off still shows foreign dialogue when forced subtitles are on: the
       // forced track in the language of the audio, else nothing.
       if (!prefs.showForced || audioKey == null) return const SiloSubtitleStart.off();
-      final forced = _best(candidates.where((c) => c.forced && languageKey(c.language) == audioKey));
+      final forced = _best(
+        candidates.where((c) => c.forced && languageKey(c.language) == audioKey),
+        language: audioLanguage,
+      );
       return forced == null ? const SiloSubtitleStart.off() : SiloSubtitleStart.select(forced.id);
     }
 
     final signature = prefs.signature;
     if (signature != null) {
-      for (final candidate in candidates) {
-        if (candidate.matchesSignature(signature)) return SiloSubtitleStart.select(candidate.id);
-      }
+      final matches = candidates.where((c) => c.matchesSignature(signature)).toList();
+      // Two regional variants can both fit; the remembered one wins.
+      final match =
+          matches.where((c) => sameLanguageVariant(c.language, signature['language'])).firstOrNull ??
+          matches.firstOrNull;
+      if (match != null) return SiloSubtitleStart.select(match.id);
     }
 
     final preferred = prefs.language;
@@ -291,30 +323,42 @@ class SiloTrackPrefs {
     }
     if (mode == 'auto' && audioKey != null && audioKey == target) {
       if (prefs.showForced) {
-        final forced = _best(candidates.where((c) => c.forced && languageKey(c.language) == target));
+        final forced = _best(
+          candidates.where((c) => c.forced && languageKey(c.language) == target),
+          language: preferred,
+        );
         if (forced != null) return SiloSubtitleStart.select(forced.id);
       }
       return const SiloSubtitleStart.off();
     }
     final best =
-        _best(candidates.where((c) => languageKey(c.language) == target), signature: signature) ??
+        _best(candidates.where((c) => languageKey(c.language) == target), signature: signature, language: preferred) ??
         (prefs.showForced ? _best(candidates.where((c) => c.forced)) : null);
     return best == null ? const SiloSubtitleStart.noChange() : SiloSubtitleStart.select(best.id);
   }
 
   /// `autoSubtitlePreferenceOrder`: a track the player renders itself, full
-  /// dialogue before forced, plain before SDH, embedded before external
-  /// before downloaded; with a signature, the closest to it first. The
-  /// first of equals wins.
-  static SiloSubtitleCandidate? _best(Iterable<SiloSubtitleCandidate> pool, {Map<dynamic, dynamic>? signature}) {
+  /// dialogue before forced, plain before SDH, the wanted regional variant
+  /// ([language]) before another (Silo Android #1432), embedded before external
+  /// before downloaded; with a signature, the closest to it first. A
+  /// commentary's subtitles come last, unless a commentary is what was
+  /// remembered (#1305). The first of equals wins.
+  static SiloSubtitleCandidate? _best(
+    Iterable<SiloSubtitleCandidate> pool, {
+    Map<dynamic, dynamic>? signature,
+    Object? language,
+  }) {
+    final wantsCommentary = signature != null && SiloSubtitleCandidate.labelIndicatesCommentary(signature['label']);
     SiloSubtitleCandidate? best;
     List<int>? bestKey;
     for (final candidate in pool) {
       final key = [
+        candidate.commentary == wantsCommentary ? 0 : 1,
         if (signature != null) -candidate.signatureScore(signature),
         candidate.bitmap ? 1 : 0,
         candidate.forced ? 1 : 0,
         candidate.hearingImpaired ? 1 : 0,
+        sameLanguageVariant(candidate.language, language) ? 0 : 1,
         candidate.sourceRank,
       ];
       if (bestKey == null || _compare(key, bestKey) < 0) {
@@ -403,6 +447,14 @@ class SiloSubtitleCandidate {
   final bool forced;
   final bool hearingImpaired;
 
+  /// Subtitles that transcribe a commentary, not the film.
+  bool get commentary => labelIndicatesCommentary(label);
+
+  static final _commentaryWord = RegExp('(^|[^a-z0-9])comment[a-z]');
+
+  static bool labelIndicatesCommentary(Object? label) =>
+      label != null && _commentaryWord.hasMatch(label.toString().toLowerCase());
+
   bool get bitmap => SiloSubtitleRules.isBitmap(codec);
 
   int get sourceRank => switch (source) {
@@ -411,17 +463,8 @@ class SiloSubtitleCandidate {
     _ => 0,
   };
 
-  static final _sdhToken = RegExp(r'(^|[^a-z0-9])(cc|sdh)([^a-z0-9]|$)');
-
   /// Silo's `subtitleLabelIndicatesHearingImpaired`.
-  static bool labelIndicatesHearingImpaired(String? label) {
-    final value = label?.toLowerCase();
-    if (value == null) return false;
-    if (value.contains('closed caption') || value.contains('hearing impaired') || value.contains('hearing-impaired')) {
-      return true;
-    }
-    return _sdhToken.hasMatch(value);
-  }
+  static bool labelIndicatesHearingImpaired(String? label) => TrackLabelBuilder.titleSaysHearingImpaired(label);
 
   static String _norm(Object? value) => value?.toString().trim().toLowerCase() ?? '';
 

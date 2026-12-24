@@ -148,16 +148,18 @@ class SiloClientAudiobookBackend implements SiloAudiobookBackend {
   }
 
   @override
-  Future<void> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
-    if (bookSeconds <= 0) return;
+  Future<bool> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
+    if (bookSeconds <= 0) return true;
     try {
       await _client._syncProgress(
         bookId,
         position: Duration(milliseconds: (bookSeconds * 1000).round()),
         duration: Duration(milliseconds: (totalSeconds * 1000).round()),
       );
+      return true;
     } catch (error) {
       appLogger.d('Silo audiobook progress sync failed', error: error.runtimeType);
+      return false;
     }
   }
 }

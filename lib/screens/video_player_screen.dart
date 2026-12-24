@@ -1584,7 +1584,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       chromeController: _chromeController,
       isPromptOpen: () => _episode.showPlayNextDialog || _showStillWatchingPrompt,
       dismissPrompt: _dismissPlaybackPromptForBack,
-      backLeavesPrompt: () => _episode.showPlayNextDialog,
+      // An early Next Up card is only put away: the episode still plays
+      // (Silo Android #1389).
+      backLeavesPrompt: () => _episode.showPlayNextDialog && !_episode.earlyPlayNext,
       isChromePresented: () =>
           _isPlayerInitialized && player != null && _firstFrame.uiReady.value && _chromeController.controlsPresented,
       // On phones a Back must exit the player even with the controls up

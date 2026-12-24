@@ -235,6 +235,23 @@ class SiloAudiobookTimeline {
     return chapters[current - 1].startSeconds;
   }
 
+  /// Seconds left in the chapter at a book time, or null without chapters. A
+  /// chapter runs to its end or to the next one's start, whichever is first;
+  /// one without a usable end runs to the next one, the last to the book's end.
+  double? chapterRemaining(double seconds) {
+    final index = chapterIndexAt(seconds);
+    if (index < 0) return null;
+    final chapter = chapters[index];
+    var end = chapter.endSeconds > chapter.startSeconds ? chapter.endSeconds : totalSeconds;
+    for (final next in chapters.skip(index + 1)) {
+      if (next.startSeconds > chapter.startSeconds) {
+        if (next.startSeconds < end) end = next.startSeconds;
+        break;
+      }
+    }
+    return end > seconds ? end - seconds : 0;
+  }
+
   /// Progress inside the current chapter, 0..1.
   double chapterProgress(double seconds) {
     final index = chapterIndexAt(seconds);
@@ -296,6 +313,24 @@ class SiloAudiobookDetail {
   /// flag, or a position in the last 5 s. The position only changes the label;
   /// it never counts the book as finished.
   bool get playsAgain => played || (totalSeconds > 0 && positionSeconds > 0 && positionSeconds >= totalSeconds - 5);
+
+  /// This book at another whole-book position (one not sent to the server yet).
+  SiloAudiobookDetail atPosition(double seconds) => SiloAudiobookDetail(
+    id: id,
+    title: title,
+    authors: authors,
+    narrators: narrators,
+    seriesName: seriesName,
+    overview: overview,
+    year: year,
+    publisher: publisher,
+    coverUrl: coverUrl,
+    backdropUrl: backdropUrl,
+    timeline: timeline,
+    positionSeconds: seconds,
+    played: played,
+    lastFileId: lastFileId,
+  );
 
   static double resumeFrom(double positionSeconds, double totalSeconds) {
     if (positionSeconds.isNaN || positionSeconds <= 0) return 0;
@@ -560,6 +595,7 @@ abstract interface class SiloAudiobookBackend {
   /// `DELETE /playback/{id}` with a final part-local sample. Best effort.
   Future<void> stopPart(SiloAudiobookStream stream, double localSeconds);
 
-  /// The whole-book position (`POST /api/v2/sync/progress`). Best effort.
-  Future<void> syncBookProgress(String bookId, double bookSeconds, double totalSeconds);
+  /// The whole-book position (`POST /api/v2/sync/progress`). Never
+  /// throws; false when the server did not take it.
+  Future<bool> syncBookProgress(String bookId, double bookSeconds, double totalSeconds);
 }

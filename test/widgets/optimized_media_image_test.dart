@@ -5,12 +5,63 @@ import 'dart:io';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/services/device_performance.dart';
 import 'package:plezy/utils/media_image_helper.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
 
 void main() {
+  test('only a network or server failure is tried again (Silo Android #1498)', () {
+    for (final code in [408, 500, 502, 503, 504]) {
+      expect(isRetryableArtworkError(HttpExceptionWithStatus(code, 'x')), isTrue, reason: '$code');
+    }
+    for (final code in [400, 401, 403, 404, 410, 429]) {
+      expect(isRetryableArtworkError(HttpExceptionWithStatus(code, 'x')), isFalse, reason: '$code');
+    }
+    expect(isRetryableArtworkError(const SocketException('down')), isTrue);
+    expect(isRetryableArtworkError(ClientException('reset')), isTrue);
+    expect(isRetryableArtworkError(StateError('bad picture')), isFalse);
+  });
+
+  testWidgets('a picture that failed for the network starts over after each wait, then stops', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OptimizedMediaImage(imagePath: 'https://example.invalid/retry.jpg', width: 90, height: 90),
+      ),
+    );
+    Key? key() => tester
+        .widget(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_FadeInNetworkImage' || w is Image).first)
+        .key;
+    Future<void> fail(Object error) async {
+      final image = tester.widget<Image>(find.byType(Image));
+      image.errorBuilder!(tester.element(find.byType(Image)), error, null);
+      await tester.pump();
+    }
+
+    final first = key();
+    await fail(const HttpExceptionWithStatus(404, 'gone'));
+    await tester.pump(const Duration(seconds: 30));
+    expect(key(), first, reason: 'a missing picture is not asked for again');
+
+    var last = first;
+    for (final wait in artworkRetryDelays) {
+      await fail(const SocketException('down'));
+      await tester.pump(wait - const Duration(milliseconds: 10));
+      expect(key(), last);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(key(), isNot(last));
+      last = key();
+    }
+    await fail(const SocketException('down'));
+    await tester.pump(const Duration(minutes: 1));
+    expect(key(), last, reason: 'three tries, then it waits for the app to come back');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(key(), isNot(last));
+  });
+
   testWidgets('network widget matches the shared server artwork provider', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 720);

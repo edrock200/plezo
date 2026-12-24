@@ -295,7 +295,7 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   Home cards have `libraryId` null; a Home server card names its library in raw `MediaItem.sourceLibraryKey`, and
   `MediaItem.hidingLibraryGlobalKey` (used by every hidden-library filter: `DataAggregationService`, `DiscoverProvider`)
   hides it with that library (2.50.0, the user's request; personal cards stay, an emptied row goes); Plezilo has no Movies/Series-scoped
-  library pages, and a library row's personal card already opens in that library (`source=user_collection&library_id=`).
+  library pages, and a collection's page never sends `library_id`, wherever it was opened from (Silo Android #1362): it shows every title its card counts.
 - **Library-scoped title pages (`catalog.scope_versions_to_library`, silo-server #5758, Silo Android 801955b20, Silo's
   Roku app 1c47941 / bc1f5b9):** a title opened inside a library sends that `library_id` on `GET /catalog/items/{id}`
   and on its `/catalog/series/{id}/seasons[/{n}/episodes]` reads, so a server with the setting on lists only that
@@ -479,6 +479,12 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   entries become sidecars (embedded ones are in the file). Subtitle routes have no signed `st`, so
   their URLs carry the short-lived access token as `token=` for players that do not forward
   headers. Such URLs live only in memory for one playback or download; never persist them.
+- **Track numbers (2.93.0):** a catalog `audio_tracks` / `subtitle_tracks` row's `index` is the stream's place in the
+  container, not the plan's number. The plan counts audio by list position and subtitles by `combined_index`: external
+  files first in list order, then the embedded ones. Always go through `SiloMappers.combinedSubtitleIndexes` (and the
+  list position for audio); tests must use container-like indexes (3, 4, …), not 0, 1, which hide a mix-up.
+- **Subtitle ranking (`SiloTrackPrefs._best`):** commentary last unless remembered (#1305), signature score, bitmap,
+  forced, SDH, then the exact regional variant (#1432, `sameLanguageVariant`: zh-TW = zh-Hant), then the source.
 - **Subtitles the server cannot show** (Silo Android #776): inventory rows may carry
   `unplayable: true` (e.g. an MKV `S_TEXT/WEBVTT` track stored without a codec; selecting it ends
   in `subtitle_codec_unsupported`); from older servers an **embedded** row with no codec counts the
@@ -693,6 +699,16 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   remembers them from season lists (`_episodeRanges`, bounded 400) and merges them into `_fetchItem`.
   Not ported: the "Part of …" link on a folded episode's own page, Silo's per-episode
   machine-translation labels on later tabs, TV hero tabs. Tests: `silo_episode_range_test.dart`.
+
+- **2.93.0 (Silo Android 569c4123c..0747f0a28):** HDR / DV come from `video_tracks[]` (`dolby_vision`, `dv_profile`,
+  `hdr`, `hdr_format`) with the version's `hdr` as fallback (`_videoStream`, #1329). Silo library tabs read again in
+  place on return, at most every 10 s (`BaseLibraryTabState._refreshAfterReturn`, #1358; Silo only). The Calendar view
+  is kept per Plezilo profile (`StorageService.getSiloCalendarFilter`, #1416). Audiobooks: `syncBookProgress` answers
+  whether the server took the place; a refused one goes to `OfflineWatchSyncService.queueProgressUpdate(mayFinish:
+  false)` and is flushed before the book's page reads (#1360). `CardPlayKey` plays a focused movie / episode card on
+  the Play key's release (#1442). Open follow-ups: #1449 collection group headings, #1520 fuller playback stats,
+  #1431 regional languages in subtitle search and AI, #1466 new session after a mid-play 404, #1459 admin
+  pause / message, #1409 cast or stream a downloaded title, #1530 downloaded mark on cards.
 
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;

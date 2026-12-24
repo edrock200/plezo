@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/media/media_stream.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_item_types.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -524,5 +525,76 @@ void main() {
       'release_date': '2022-02-18',
     }, _ctx)!;
     expect(item.originallyAvailableAt, '2022-02-25');
+  });
+
+  group('track numbers (the container index is another number)', () {
+    // As a scanned MKV reports them: video 0, audio 1-2, subtitles 3-4, and a
+    // file beside it.
+    const version = {
+      'file_id': '43',
+      'audio_tracks': [
+        {'index': 1, 'language': 'eng', 'default': true},
+        {'index': 2, 'language': 'spa'},
+      ],
+      'subtitle_tracks': [
+        {'index': 3, 'language': 'eng', 'codec': 'subrip'},
+        {'index': 4, 'language': 'spa', 'codec': 'subrip', 'hearing_impaired': true},
+        {'index': 0, 'language': 'fre', 'codec': 'srt', 'external': true},
+      ],
+    };
+
+    test('follow the playback plan: audio by place, external subtitles first', () {
+      final info = SiloMappers.sourceInfo(
+        version,
+        videoUrl: 'https://silo.example.com/v',
+        mediaIndex: 0,
+        ctx: _ctx,
+        selectedAudioIndex: 1,
+        sidecarSubtitleIndexes: const {0},
+      );
+      expect(info.audioTracks.map((t) => (t.id, t.languageCode, t.selected)), [(1, 'eng', false), (2, 'spa', true)]);
+      expect(info.subtitleTracks.map((t) => (t.id, t.languageCode)), [(2, 'eng'), (3, 'spa'), (1, 'fre')]);
+      expect(info.subtitleTracks.singleWhere((t) => t.usesExternalDelivery).languageCode, 'fre');
+      expect(info.subtitleTracks[1].hearingImpaired, isTrue);
+      expect(info.subtitleTracks[1].withSelected(true).label.joined, contains('SDH'));
+    });
+
+    test('an unplayable row of the plan hides that track, not its neighbour', () {
+      final info = SiloMappers.sourceInfo(
+        version,
+        videoUrl: 'https://silo.example.com/v',
+        mediaIndex: 0,
+        ctx: _ctx,
+        unplayableSubtitleIndexes: const {1},
+      );
+      expect(info.subtitleTracks.map((t) => t.languageCode), ['spa', 'fre']);
+    });
+
+    test('the version list names the same tracks', () {
+      final streams = SiloMappers.version(version)!.parts.single.streams;
+      expect(streams.map((s) => s.id), [
+        'file:43:audio:0',
+        'file:43:audio:1',
+        'file:43:subtitle:1',
+        'file:43:subtitle:2',
+        'file:43:subtitle:0',
+      ]);
+    });
+  });
+
+  test('the picture carries its HDR and Dolby Vision marks (Silo Android #1329)', () {
+    MediaStream? video(Map<String, dynamic> json) => SiloMappers.version({
+      'file_id': '1',
+      ...json,
+    })!.parts.single.streams.where((s) => s.kind == MediaStreamKind.video).firstOrNull;
+    Map<String, dynamic> track(Map<String, dynamic> t) => {
+      'video_tracks': [t],
+    };
+    expect(video(track({'dolby_vision': 'dvhe.08.06', 'dv_profile': 8, 'hdr': true}))?.dolbyVisionProfile, 8);
+    expect(video(track({'hdr_format': 'Dolby Vision'}))?.dolbyVision, isTrue);
+    expect(video(track({'hdr': true, 'hdr_format': 'HDR10'}))?.dolbyVision, isFalse);
+    expect(video(track({'hdr': true}))?.hdr, isTrue);
+    expect(video({'hdr': true})?.hdr, isTrue, reason: 'a list that only carries the version flag');
+    expect(video(track({'hdr': false, 'codec': 'hevc'})), isNull);
   });
 }

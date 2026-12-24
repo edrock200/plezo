@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import '../media/ids.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 import '../focus/focusable_wrapper.dart';
 import '../i18n/strings.g.dart';
 import '../media/media_item.dart';
 import '../media/media_item_types.dart';
 import '../media/media_kind.dart';
 import '../models/download_models.dart';
+import '../providers/offline_mode_provider.dart';
+import '../services/settings_service.dart';
 import '../utils/dialogs.dart';
 import '../utils/global_key_utils.dart';
 import '../mixins/unsuppress_focus_mixin.dart';
@@ -736,7 +739,7 @@ class _DownloadTreeItemState extends State<_DownloadTreeItem> {
               if (_effectiveStatus == DownloadStatus.queued) ...[
                 const SizedBox(height: 4),
                 Text(
-                  t.downloads.downloadQueued,
+                  _queuedLabel(context),
                   style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
                 ),
               ],
@@ -756,6 +759,17 @@ class _DownloadTreeItemState extends State<_DownloadTreeItem> {
         ),
       ],
     );
+  }
+
+  /// Why a queued download is not running, when the connection is the reason
+  /// (Silo Android #1332).
+  String _queuedLabel(BuildContext context) {
+    final network = context.watch<OfflineModeProvider?>();
+    if (network == null) return t.downloads.downloadQueued;
+    if (!network.hasNetworkConnection) return t.downloads.waitingForConnection;
+    final wifiOnly = SettingsService.instanceOrNull?.read(SettingsService.downloadOnWifiOnly) ?? false;
+    if (wifiOnly && network.isCellularOnly) return t.downloads.waitingForWifi;
+    return t.downloads.downloadQueued;
   }
 
   String _getNodeSummary() {

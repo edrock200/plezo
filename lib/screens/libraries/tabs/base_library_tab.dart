@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../focus/input_mode_tracker.dart';
 import '../../../media/library_change_event.dart';
+import '../../../media/media_backend.dart';
 import '../../../media/media_library.dart';
 import '../../../utils/error_message_utils.dart';
 import '../../../mixins/library_tab_state.dart';
@@ -224,7 +225,10 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
   /// snapshot keeps the epoch from reading stale here.
   void _onSurfaceVisibilityChanged() {
     if (!mounted || !_isLiveSurfaceVisible) return;
-    if (!_isLibraryContentStale) return;
+    if (!_isLibraryContentStale) {
+      _refreshAfterReturn();
+      return;
+    }
     _livePacer.schedule();
   }
 
@@ -287,6 +291,7 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
   void recordLibraryContentEpoch(int epoch) {
     _loadedLibraryContentEpoch = epoch;
     _inFlightLibraryContentEpoch = null;
+    _lastLoadAt = DateTime.now();
     // A committed load is as good as a live pass: defer a push event landing
     // moments later to the cooldown's trailing edge.
     _livePacer.notePass();
@@ -321,8 +326,33 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
   /// The epoch is credited by the load's own commit, never here: a reload
   /// that fails must leave the library stale so the next activation retries.
   void refreshIfLibraryContentStale() {
-    if (!mounted || !_isLibraryContentStale) return;
-    loadItems();
+    if (!mounted) return;
+    if (_isLibraryContentStale) {
+      loadItems();
+    } else {
+      _refreshAfterReturn();
+    }
+  }
+
+  DateTime? _lastLoadAt;
+
+  /// How recent this tab's data may be for a return to leave it alone.
+  @protected
+  Duration get returnRefreshInterval => const Duration(seconds: 10);
+
+  /// Silo sends no library push, so a page there reads again in place when it
+  /// is shown again (Silo Android #1358): new titles and what was watched
+  /// elsewhere appear, without moving the list or the focus.
+  void _refreshAfterReturn() {
+    if (widget.library.backend != MediaBackend.silo || !_hasLoadedData || _isLoading) return;
+    if (_inFlightLibraryContentEpoch != null || isLiveRefreshBlocked) return;
+    final last = _lastLoadAt;
+    if (last == null || DateTime.now().difference(last) < returnRefreshInterval) return;
+    _lastLoadAt = DateTime.now();
+    // Called while the frame that shows the page is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(performLiveLibraryRefresh());
+    });
   }
 
   /// Pacing for push-driven live refreshes, mirroring [DiscoverProvider]:

@@ -2644,7 +2644,8 @@ void main() {
       await c.fetchCollectionPage('silo-user-collection:3:u1');
       expect(requests.single.url.queryParameters['source'], 'user_collection');
       expect(requests.single.url.queryParameters['collection_id'], 'u1');
-      expect(requests.single.url.queryParameters['library_id'], '3');
+      // Every title its card counts, whatever library it is in (Silo Android #1362).
+      expect(requests.single.url.queryParameters, isNot(contains('library_id')));
 
       requests.clear();
       await c.fetchCollectionPage('silo-collection:3:c1');

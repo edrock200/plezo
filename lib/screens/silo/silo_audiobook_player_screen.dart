@@ -66,46 +66,38 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Book seconds as time spent listening at the chosen speed (Silo Android #1484).
+  double _listeningSeconds(double bookSeconds) => bookSeconds / _player.speed;
+
   void _cycleSpeed() {
     const speeds = SiloAudiobookPlayer.speeds;
     final index = speeds.indexWhere((s) => (s - _player.speed).abs() < 0.001);
     unawaited(_player.setSpeed(speeds[(index + 1) % speeds.length]));
   }
 
+  /// The chapters, or the parts of a book that has several and no chapters.
   Future<void> _showChapters() async {
-    final chapters = _player.timeline.chapters;
-    if (chapters.isEmpty) return;
-    final current = _player.chapterIndex;
+    final timeline = _player.timeline;
+    final chapters = timeline.chapters;
+    final parts = chapters.isEmpty;
+    final count = parts ? timeline.parts.length : chapters.length;
+    if (count == 0) return;
+    final position = _player.bookSeconds;
+    final current = parts ? timeline.partAt(position).index : _player.chapterIndex.clamp(0, count - 1);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.7),
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: chapters.length,
-            itemBuilder: (context, i) {
-              final chapter = chapters[i];
-              void select() {
-                Navigator.of(sheetContext).pop();
-                unawaited(_player.jumpToChapter(i));
-              }
-
-              return FocusableWrapper(
-                autofocus: i == (current < 0 ? 0 : current),
-                onSelect: select,
-                borderRadius: 8,
-                child: ListTile(
-                  selected: i == current,
-                  onTap: select,
-                  leading: Text('${i + 1}'),
-                  title: Text(chapter.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  trailing: Text(formatDurationTimestamp(Duration(seconds: chapter.startSeconds.round()))),
-                ),
-              );
-            },
-          ),
+        child: SiloAudiobookChapterList(
+          count: count,
+          current: current,
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.7,
+          titleOf: (i) => parts ? t.siloAudio.partNumber(n: i + 1) : chapters[i].title,
+          startOf: (i) => parts ? timeline.parts[i].offsetSeconds : chapters[i].startSeconds,
+          onSelect: (i) {
+            Navigator.of(sheetContext).pop();
+            unawaited(_player.seekTo(parts ? timeline.parts[i].offsetSeconds : chapters[i].startSeconds));
+          },
         ),
       ),
     );
@@ -148,6 +140,8 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
     final timeline = _player.timeline;
     final chapter = _player.currentChapter;
     final hasChapters = timeline.chapters.length > 1;
+    // A book in several files without chapters lists its parts instead.
+    final hasList = timeline.chapters.isNotEmpty || !timeline.isSinglePart;
     final playing = _player.isPlaying;
     final error = _player.error;
 
@@ -181,9 +175,19 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                     const SizedBox(height: 8),
                     Text(chapter.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
                     if (hasChapters)
-                      Text(
-                        t.siloAudio.chapterOf(n: chapter.index + 1, total: timeline.chapters.length),
-                        style: theme.textTheme.bodySmall,
+                      ValueListenableBuilder<double>(
+                        valueListenable: _player.position,
+                        builder: (context, seconds, _) {
+                          final left = _listeningSeconds(timeline.chapterRemaining(seconds) ?? 0);
+                          return Text(
+                            toBulletedString([
+                              t.siloAudio.chapterOf(n: chapter.index + 1, total: timeline.chapters.length),
+                              t.siloAudio.timeLeft(time: formatDurationTimestamp(Duration(seconds: left.round()))),
+                            ]),
+                            style: theme.textTheme.bodySmall,
+                            textAlign: TextAlign.center,
+                          );
+                        },
                       ),
                   ],
                   const SizedBox(height: 16),
@@ -210,7 +214,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                             children: [
                               Text(formatDurationTimestamp(Duration(seconds: shown.round()))),
                               Text(
-                                '-${formatDurationTimestamp(Duration(seconds: (total - shown).clamp(0, total).round()))}',
+                                '-${formatDurationTimestamp(Duration(seconds: _listeningSeconds((total - shown).clamp(0, total).toDouble()).round()))}',
                               ),
                             ],
                           ),
@@ -299,14 +303,14 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                         focusNode: _speed,
                         onPressed: _cycleSpeed,
                         onNavigateUp: _playPause.requestFocus,
-                        onNavigateRight: timeline.chapters.isNotEmpty ? _chapters.requestFocus : null,
+                        onNavigateRight: hasList ? _chapters.requestFocus : null,
                         child: TextButton.icon(
                           onPressed: _cycleSpeed,
                           icon: const AppIcon(Symbols.speed_rounded, fill: 1),
                           label: Text('${t.siloAudio.speed} ${formatPlaybackRate(_player.speed)}'),
                         ),
                       ),
-                      if (timeline.chapters.isNotEmpty)
+                      if (hasList)
                         FocusableButton(
                           focusNode: _chapters,
                           onPressed: () => unawaited(_showChapters()),
@@ -315,7 +319,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                           child: TextButton.icon(
                             onPressed: () => unawaited(_showChapters()),
                             icon: const AppIcon(Symbols.list_rounded, fill: 1),
-                            label: Text(t.siloAudio.chapters),
+                            label: Text(timeline.chapters.isEmpty ? t.siloAudio.parts : t.siloAudio.chapters),
                           ),
                         ),
                     ],
@@ -323,6 +327,79 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The chapter (or part) list: it opens on the row playing now, however far
+/// down the book it is, and marks the ones before it as heard.
+class SiloAudiobookChapterList extends StatefulWidget {
+  const SiloAudiobookChapterList({
+    super.key,
+    required this.count,
+    required this.current,
+    required this.maxHeight,
+    required this.titleOf,
+    required this.startOf,
+    required this.onSelect,
+  });
+
+  final int count;
+  final int current;
+  final double maxHeight;
+  final String Function(int index) titleOf;
+  final double Function(int index) startOf;
+  final ValueChanged<int> onSelect;
+
+  static const rowHeight = 64.0;
+
+  @override
+  State<SiloAudiobookChapterList> createState() => _SiloAudiobookChapterListState();
+}
+
+class _SiloAudiobookChapterListState extends State<SiloAudiobookChapterList> {
+  late final ScrollController _scroll;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rows have one height, so the list can start two rows above the current
+    // one: a lazy list builds (and focuses) only what is in view.
+    const row = SiloAudiobookChapterList.rowHeight;
+    final viewport = (widget.count * row).clamp(0.0, widget.maxHeight);
+    final furthest = widget.count * row - viewport;
+    _scroll = ScrollController(initialScrollOffset: ((widget.current - 2) * row).clamp(0.0, furthest));
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
+      child: ListView.builder(
+        controller: _scroll,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        itemExtent: SiloAudiobookChapterList.rowHeight,
+        itemCount: widget.count,
+        itemBuilder: (context, i) => FocusableWrapper(
+          autofocus: i == widget.current,
+          onSelect: () => widget.onSelect(i),
+          borderRadius: 8,
+          child: ListTile(
+            selected: i == widget.current,
+            onTap: () => widget.onSelect(i),
+            leading: i < widget.current ? const AppIcon(Symbols.check_rounded, fill: 1) : Text('${i + 1}'),
+            title: Text(widget.titleOf(i), maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: Text(formatDurationTimestamp(Duration(seconds: widget.startOf(i).round()))),
           ),
         ),
       ),

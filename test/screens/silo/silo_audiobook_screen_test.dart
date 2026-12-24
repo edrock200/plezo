@@ -74,9 +74,10 @@ class _SlowSaveBackend extends FakeSiloAudiobookBackend {
   }
 
   @override
-  Future<void> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
-    await super.syncBookProgress(bookId, bookSeconds, totalSeconds);
+  Future<bool> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
+    final ok = await super.syncBookProgress(bookId, bookSeconds, totalSeconds);
     await saved.future;
+    return ok;
   }
 }
 
@@ -189,7 +190,7 @@ void main() {
 
     expect(backend.starts.single, ('b2', 100.0));
     expect(find.text('Part 2 start'), findsOneWidget);
-    expect(find.text(t.siloAudio.chapterOf(n: 3, total: 4)), findsOneWidget);
+    expect(find.textContaining(t.siloAudio.chapterOf(n: 3, total: 4)), findsOneWidget);
     expect(player.isPlaying, isTrue);
 
     await tester.tap(find.byTooltip(t.siloAudio.playPause));
@@ -206,6 +207,56 @@ void main() {
     expect(find.text(t.siloAudio.sessionEnded), findsOneWidget);
     expect(find.text(t.siloAudio.retry), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('the chapter list opens on the chapter playing now, far down the book', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    int? picked;
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: SiloAudiobookChapterList(
+            count: 60,
+            current: 40,
+            maxHeight: 500,
+            titleOf: (i) => 'Chapter ${i + 1}',
+            startOf: (i) => i * 60.0,
+            onSelect: (i) => picked = i,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter 41'), findsOneWidget);
+    expect(find.text('Chapter 1'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(picked, 40);
+  });
+
+  testWidgets('time left follows the speed', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = FakeSiloAudiobookBackend(_detail(position: 400));
+    final player = SiloAudiobookPlayer(
+      backend: backend,
+      detail: backend.detail,
+      engineFactory: FakeSiloAudiobookEngine.new,
+      claimAudio: () async {},
+    );
+    await tester.pumpWidget(_wrap(SiloAudiobookPlayerScreen(player: player)));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('-3:20'), findsOneWidget);
+    await player.setSpeed(2);
+    await tester.pump();
+    expect(find.text('-1:40'), findsOneWidget);
+    expect(find.textContaining(t.siloAudio.timeLeft(time: '0:25')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

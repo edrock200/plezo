@@ -230,6 +230,44 @@ void main() {
       expect(SiloTrackPrefs.resolveSubtitle(const [], const SiloSubtitleStartPrefs(mode: 'off')).isNoChange, isTrue);
     });
 
+    group('Silo Android #1432 and #1305', () {
+      SiloSubtitleCandidate track(int id, String language, {String? label, String source = 'embedded'}) =>
+          SiloSubtitleCandidate(id: id, source: source, language: language, codec: 'subrip', label: label);
+      int? pick(List<SiloSubtitleCandidate> tracks, String language, {Map<String, Object?>? signature}) =>
+          SiloTrackPrefs.resolveSubtitle(
+            tracks,
+            SiloSubtitleStartPrefs(language: language, mode: 'always', signature: signature),
+          ).trackId;
+
+      test('the wanted regional variant first, any other before none', () {
+        final both = [track(1, 'pt-PT'), track(2, 'pt-BR', source: 'external')];
+        expect(pick(both, 'pt-BR'), 2);
+        expect(pick(both, 'por_PT'), 1);
+        expect(pick([track(1, 'pt-PT')], 'pt-BR'), 1);
+        expect(pick([track(1, 'zh-CN'), track(2, 'zh-TW')], 'zh-Hant'), 2);
+        expect(
+          pick(both, 'pt', signature: {'source': 'embedded', 'language': 'pt-BR', 'codec': 'subrip'}),
+          1,
+          reason: 'the source is part of what was remembered',
+        );
+        expect(
+          pick(
+            [track(1, 'pt-PT'), track(2, 'pt-BR')],
+            'pt',
+            signature: {'source': 'embedded', 'language': 'pt-BR', 'codec': 'subrip'},
+          ),
+          2,
+        );
+      });
+
+      test('never a commentary, unless that is what was remembered', () {
+        final tracks = [track(1, 'en', label: "Director's Commentary"), track(2, 'en', source: 'external')];
+        expect(pick(tracks, 'en'), 2);
+        expect(pick([tracks.first], 'en'), 1);
+        expect(pick(tracks, 'en', signature: {'source': 'external', 'language': 'en', 'label': 'Cast commentary'}), 1);
+      });
+    });
+
     test('an unsent pick is laid over the effective fields', () {
       final watch = {
         'effective_subtitle_language': 'en',

@@ -64,6 +64,9 @@ class _ControlledTab extends BaseLibraryTab<String> {
 
 class _ControlledTabState extends BaseLibraryTabState<String, _ControlledTab> {
   @override
+  Duration get returnRefreshInterval => Duration.zero;
+
+  @override
   Future<void> loadItems() => runLoadTransaction(() => widget.load(widget.library));
 
   @override
@@ -645,4 +648,32 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     expect(loadCalls, 2, reason: 'provider marking and the live pass agree');
   });
+
+  for (final (backend, loads) in [(MediaBackend.silo, 2), (MediaBackend.plex, 1)]) {
+    testWidgets('coming back to a ${backend.name} library page reads it again $loads time(s) in all', (tester) async {
+      final library = MediaLibrary(id: '1', backend: backend, title: 'Movies', serverId: 's1');
+      final visible = ValueNotifier<bool>(true);
+      addTearDown(visible.dispose);
+      var loadCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ValueListenableBuilder<bool>(
+            valueListenable: visible,
+            child: _ControlledTab(library: library, isActive: true, load: (_) async => ['item ${++loadCalls}']),
+            builder: (_, value, child) => TickerMode(enabled: value, child: child!),
+          ),
+        ),
+      );
+      await tester.pump();
+      visible.value = false;
+      await tester.pump();
+      expect(loadCalls, 1);
+      visible.value = true;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pump();
+      expect(loadCalls, loads);
+      expect(find.text('item $loads'), findsOneWidget);
+    });
+  }
 }

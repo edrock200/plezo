@@ -16,6 +16,7 @@ class StorageService extends BaseSharedPreferencesService {
   static const String _keyClientId = 'client_identifier';
   static const String _keySelectedLibraryKey = 'selected_library_key';
   static const String _keyLibraryFilters = 'library_filters';
+  static const String _keySiloCalendarFilter = 'silo_calendar_filter';
   static const String _keyLibraryOrder = 'library_order';
   static const String _keyCurrentUserUUID = 'current_user_uuid';
   static const String _keyHiddenLibraries = 'hidden_libraries';
@@ -221,6 +222,11 @@ class StorageService extends BaseSharedPreferencesService {
   String? getSelectedLibraryKey() {
     return _getScopedString(_keySelectedLibraryKey);
   }
+
+  /// The Silo Calendar view this profile last chose (its wire name).
+  Future<void> saveSiloCalendarFilter(String wire) => prefs.setString('$_userPrefix$_keySiloCalendarFilter', wire);
+
+  String? getSiloCalendarFilter() => readNullableString('$_userPrefix$_keySiloCalendarFilter');
 
   Future<void> clearSelectedLibraryKey({required String profileId, void Function()? checkCurrent}) =>
       _resetScopedPreference(_keySelectedLibraryKey, profileId: profileId, checkCurrent: checkCurrent);

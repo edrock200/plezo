@@ -355,7 +355,12 @@ class TvSpotlightBackground extends StatelessWidget {
     if (media.contentRating != null) {
       parts.add(MetadataLineText(formatContentRating(media.contentRating!), dropPriority: 2));
     }
-    if (media.durationMs != null) {
+    if (media.hasActiveProgress && !media.isShow && media.kind != MediaKind.season) {
+      // What is left says more than the length once it is started (Silo
+      // Android #1353), and never reads as "0 min left".
+      final left = ((media.durationMs! - media.viewOffsetMs!) / 60_000).ceil();
+      parts.add(MetadataLineText(t.discover.minutesLeft(minutes: left), dropPriority: 1));
+    } else if (media.durationMs != null) {
       parts.add(MetadataLineText(formatDurationTextual(media.durationMs!), dropPriority: 1));
     }
     if (media.isEpisode && media.originallyAvailableAt != null) {

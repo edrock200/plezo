@@ -313,12 +313,13 @@ void main() {
       await c.fetchCollectionPage(row.items.first.id);
       final q = requests.single.url.queryParameters;
       expect(q['source'], 'library_collection');
-      expect(q['library_id'], '3');
+      // Silo Android #1362: every title the card counts, not one library's.
+      expect(q, isNot(contains('library_id')));
 
       requests.clear();
       await c.fetchCollectionPage(row.items[1].id);
       expect(requests.single.url.queryParameters['source'], 'user_collection');
-      expect(requests.single.url.queryParameters['library_id'], '3');
+      expect(requests.single.url.queryParameters, isNot(contains('library_id')));
     });
   });
 
@@ -630,7 +631,7 @@ void main() {
       await c.fetchCollectionPage(personal.id);
       final q = requests.single.url.queryParameters;
       expect(q['source'], 'user_collection');
-      expect(q['library_id'], '5');
+      expect(q, isNot(contains('library_id')));
     });
   });
 

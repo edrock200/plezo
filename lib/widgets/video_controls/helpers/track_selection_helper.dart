@@ -108,7 +108,8 @@ class TrackSelectionHelper {
                 color: isSelected ? primaryColor.withValues(alpha: 0.7) : tokens(context).textMuted,
                 fontSize: 12,
               ),
-              maxLines: 1,
+              // Long names tell tracks apart at their end (Silo Android #1421).
+              maxLines: 2,
               overflow: .ellipsis,
             ),
       trailing: trailing,

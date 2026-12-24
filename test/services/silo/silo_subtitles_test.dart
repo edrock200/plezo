@@ -276,10 +276,12 @@ void main() {
     test('tracks the server cannot show are never offered, sent or translated', () async {
       delivery = 'server_transcode_hls';
       extraTracks = [
-        {'index': 3, 'language': 'eng', 'codec': 'webvtt', 'title': 'Flagged'},
+        // `index` is the container's; the plan's rows count from the list: these are 2 to 5.
+        {'index': 7, 'language': 'fre', 'codec': 'subrip'},
+        {'index': 8, 'language': 'eng', 'codec': 'webvtt', 'title': 'Flagged'},
         // An older server stored this MKV S_TEXT/WEBVTT track without a codec.
-        {'index': 4, 'language': 'ger', 'title': 'No codec'},
-        {'index': 5, 'language': 'spa', 'codec': 'subrip'},
+        {'index': 9, 'language': 'ger', 'title': 'No codec'},
+        {'index': 10, 'language': 'spa', 'codec': 'subrip'},
       ];
       Map<String, Object?> row(int index, {String? codec, bool? unplayable}) => {
         'combined_index': index,
@@ -297,7 +299,7 @@ void main() {
       );
       final ids = result.mediaInfo!.subtitleTracks.map((t) => t.id).toList();
       // Track ids are index + 1: 4 and 5 are gone, 6 (Spanish) keeps its id.
-      expect(ids, containsAll([1, 2, 6]));
+      expect(ids, containsAll([1, 2, 3, 6]));
       expect(ids, isNot(contains(4)));
       expect(ids, isNot(contains(5)));
       final sidecarIds = result.subtitleSidecars.map((s) => s.sourceStreamId).toList();

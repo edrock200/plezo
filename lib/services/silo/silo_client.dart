@@ -2922,9 +2922,9 @@ class SiloClient
     if (parsed == null) return const LibraryPage(items: [], totalCount: 0);
     final offset = start ?? 0;
     final limit = size ?? 50;
-    // Opened from a Home row of collections: every member the viewer sees,
-    // the titles its card counts, so no library narrows it.
-    final pageLibraryId = parsed.libraryId == _anyLibrary ? null : parsed.libraryId;
+    // Every member the viewer sees, the titles its card counts, wherever it
+    // was opened from (Silo Android #1362): a collection can hold titles of
+    // several libraries, so no library narrows it or names its titles.
     final page = await _pageAt(
       '/api/v2/catalog',
       {
@@ -2932,20 +2932,13 @@ class SiloClient
         // from the personal source, everything else from the library's.
         'source': parsed.personal ? 'user_collection' : 'library_collection',
         'collection_id': parsed.collectionId,
-        'library_id': ?pageLibraryId,
         'image_size': _imageSize,
       },
       offset: offset,
       limit: limit,
       abort: abort,
     );
-    return _libraryPage(
-      page,
-      offset: offset,
-      limit: limit,
-      libraryId: pageLibraryId,
-      libraryTitle: libraryTitle ?? _libraryTitles[pageLibraryId],
-    );
+    return _libraryPage(page, offset: offset, limit: limit);
   }
 
   @override

@@ -211,5 +211,19 @@ void main() {
         const TrackLabel('English', 'English - Default · SRT'),
       );
     });
+
+    test('a hearing-impaired track says SDH once (Silo Android #1331)', () {
+      TrackLabel label({String? title, bool sdh = true}) => TrackLabelBuilder.subtitleLabel(
+        title: title,
+        language: 'en',
+        codec: 'subrip',
+        hearingImpaired: sdh,
+        index: 0,
+      );
+      expect(label(), const TrackLabel('English', 'SDH · SRT'));
+      expect(label(title: 'English SDH').joined.split('SDH'), hasLength(2));
+      expect(label(title: 'Closed Captions').joined, isNot(contains('SDH')));
+      expect(label(sdh: false).joined, isNot(contains('SDH')));
+    });
   });
 }

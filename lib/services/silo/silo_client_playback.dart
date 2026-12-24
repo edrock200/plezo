@@ -602,6 +602,7 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
               title: entry['label']?.toString(),
               selected: false,
               forced: entry['forced'] == true,
+              hearingImpaired: entry['hearing_impaired'] == true,
               external: true,
               usesExternalDelivery: true,
             ),

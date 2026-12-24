@@ -20,6 +20,7 @@ import 'package:plezy/services/silo/silo_api.dart';
 import 'package:plezy/services/silo/silo_client.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/widgets/app_menu.dart';
+import 'package:plezy/widgets/focusable_tab_chip.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/multi_server_fixtures.dart';
@@ -395,6 +396,32 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(silo.paths.where((p) => p.contains('/calendar')), hasLength(2));
+  });
+
+  testWidgets('Calendar opens on the view last chosen (Silo Android #1416)', (tester) async {
+    final silo = _FakeSilo();
+    final client = silo.client('srv-1');
+    final servers = testMultiServer(clients: [client]).provider;
+    Future<void> open() async {
+      await tester.pumpWidget(
+        _app(servers, SiloCalendarScreen(key: UniqueKey(), client: client, now: DateTime(2026, 11, 4, 10))),
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    bool selected(String label) => tester
+        .widget<FocusableTabChip>(find.ancestor(of: find.text(label), matching: find.byType(FocusableTabChip)).first)
+        .isSelected;
+    await open();
+    expect(selected(t.siloCalendar.following), isTrue);
+    await tester.tap(find.text(t.siloCalendar.all));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    await open();
+    expect(selected(t.siloCalendar.all), isTrue);
+    expect(silo.paths.where((p) => p.contains('/calendar')), hasLength(3), reason: 'only the chosen view is read');
   });
 
   testWidgets('Calendar works with the D-pad: filters, week arrows, then the events', (tester) async {

@@ -327,7 +327,8 @@ class OfflineWatchSyncService extends ChangeNotifier with DisposableChangeNotifi
   /// Queue a progress update for later sync.
   ///
   /// This is called during offline playback to track the watch position.
-  /// If progress exceeds the server's threshold, shouldMarkWatched is set to true.
+  /// If progress exceeds the server's threshold, shouldMarkWatched is set to true,
+  /// unless [mayFinish] is false (audiobooks: the last tenth of a book can be hours).
   ///
   /// The `ratingKey:` parameter on the underlying `_database` calls is
   /// preserved as the on-disk column name; the in-memory parameter renamed
@@ -337,9 +338,10 @@ class OfflineWatchSyncService extends ChangeNotifier with DisposableChangeNotifi
     required String itemId,
     required int viewOffset,
     required int? duration,
+    bool mayFinish = true,
   }) async {
     final shouldMarkWatched =
-        duration != null && isWatchedByProgress(viewOffset, duration, serverId: ServerId(serverId));
+        mayFinish && duration != null && isWatchedByProgress(viewOffset, duration, serverId: ServerId(serverId));
     final clientScopeId = await _clientScopeIdForItem(ServerId(serverId), itemId);
     final profileId = _activeProfileId;
 

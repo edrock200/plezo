@@ -4,6 +4,7 @@ import '../focus/focus_theme.dart';
 import '../focus/focusable_wrapper.dart';
 import '../media/media_item.dart';
 import '../services/settings_service.dart';
+import '../utils/card_play_key.dart';
 import '../utils/platform_detector.dart';
 import 'media_card.dart';
 
@@ -121,6 +122,7 @@ class FocusableMediaCard extends StatefulWidget {
 
 class _FocusableMediaCardState extends State<FocusableMediaCard> {
   final GlobalKey<MediaCardState> _mediaCardKey = GlobalKey();
+  final _playKey = CardPlayKey();
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +132,10 @@ class _FocusableMediaCardState extends State<FocusableMediaCard> {
       // Avoid invalidating a dense TV grid's semantics tree on every D-pad
       // focus change unless an accessibility service needs focused state.
       includeFocusSemantics: !PlatformDetector.isTV() || MediaQuery.accessibleNavigationOf(context),
+      onKeyEvent: (_, event) {
+        final item = widget.item;
+        return _playKey.handle(context, event, item is MediaItem ? item : null, isOffline: widget.isOffline);
+      },
       onSelect: () => _mediaCardKey.currentState?.handleTap(),
       onLongPress: () => _mediaCardKey.currentState?.showContextMenu(),
       onNavigateUp: widget.onNavigateUp,

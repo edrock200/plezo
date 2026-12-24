@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -306,6 +307,22 @@ void main() {
       expect(timeline.previousChapterTarget(302), 100); // 2 s in: the previous one
       expect(timeline.previousChapterTarget(2), 0); // the first: its start
       expect(timeline.chapterProgress(200), closeTo(0.5, 1e-9));
+    });
+
+    test('time left in a chapter ends at the next chapter, or the book without a usable end', () {
+      final timeline = _detail().timeline!;
+      expect(timeline.chapterRemaining(40), 60);
+      expect(timeline.chapterRemaining(600), 100);
+      const loose = SiloAudiobookTimeline(
+        parts: [SiloAudiobookPart(index: 0, fileId: 'f', durationSeconds: 100, offsetSeconds: 0)],
+        chapters: [
+          SiloAudiobookChapter(index: 0, title: 'A', startSeconds: 0, endSeconds: 0, partIndex: 0),
+          SiloAudiobookChapter(index: 1, title: 'B', startSeconds: 60, endSeconds: 60, partIndex: 0),
+        ],
+        totalSeconds: 100,
+      );
+      expect(loose.chapterRemaining(10), 50);
+      expect(loose.chapterRemaining(70), 30);
     });
 
     test('resume starts at the recorded position unless the book is finished', () {
@@ -711,6 +728,100 @@ void main() {
         p.play(); // listen again from the start
         async.flushMicrotasks();
         expect(backend.starts.last, ('b11', 0.0));
+        p.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a chapter that never opened is not saved as the place', () {
+      fakeAsync((async) {
+        final p = player(position: 450);
+        backend.failNextStart = true;
+        p.start(atSeconds: 100);
+        async.flushMicrotasks();
+        expect(p.error, isNotNull);
+        p.dispose();
+        async.flushMicrotasks();
+        expect(backend.syncs, isEmpty);
+      });
+    });
+
+    test('a jump that fails keeps the place heard before it', () {
+      fakeAsync((async) {
+        final p = player(position: 50);
+        p.start();
+        async.flushMicrotasks();
+        engine.positionTo(const Duration(seconds: 70));
+        backend.failNextStart = true;
+        p.jumpToChapter(3);
+        async.flushMicrotasks();
+        p.dispose();
+        async.flushMicrotasks();
+        expect(backend.syncs.last, (70.0, 700.0));
+      });
+    });
+
+    test('a book left paused is not stamped again when it closes', () {
+      fakeAsync((async) {
+        final p = player(position: 50);
+        p.start();
+        async.flushMicrotasks();
+        engine.positionTo(const Duration(seconds: 70));
+        p.pause();
+        async.flushMicrotasks();
+        expect(backend.syncs, [(70.0, 700.0)]);
+        p.dispose();
+        async.flushMicrotasks();
+        expect(backend.syncs, [(70.0, 700.0)]);
+      });
+    });
+
+    test('a place the server did not take is handed over to be sent later', () {
+      fakeAsync((async) {
+        final kept = <double>[];
+        backend = FakeSiloAudiobookBackend(_detail(position: 50))..failSyncs = true;
+        engine = FakeSiloAudiobookEngine();
+        final p = SiloAudiobookPlayer(
+          backend: backend,
+          detail: backend.detail,
+          engineFactory: () => engine,
+          claimAudio: () async {},
+          onPlaceNotSaved: (seconds, total) async => kept.add(seconds),
+        );
+        p.start();
+        async.flushMicrotasks();
+        engine.positionTo(const Duration(seconds: 70));
+        async.elapse(const Duration(seconds: 10));
+        engine.positionTo(const Duration(seconds: 75));
+        p.dispose();
+        async.flushMicrotasks();
+        expect(kept, [70.0, 75.0]);
+      });
+    });
+
+    test('a pause while a part loads opens it paused, and a second jump stays paused', () {
+      fakeAsync((async) {
+        final p = player(position: 250);
+        p.start();
+        async.flushMicrotasks();
+        backend.holdStart = Completer<void>();
+        engine.complete(); // the next part loads
+        async.flushMicrotasks();
+        p.pause();
+        expect(p.isPlaying, isFalse);
+        backend.holdStart!.complete();
+        async.flushMicrotasks();
+        expect(engine.opened.last.$3, isFalse);
+        expect(p.isPlaying, isFalse);
+
+        backend.holdStart = Completer<void>();
+        p.jumpToChapter(0);
+        async.flushMicrotasks();
+        p.jumpToChapter(3);
+        backend.holdStart!.complete();
+        async.flushMicrotasks();
+        expect(engine.opened.last.$3, isFalse);
+        expect(p.isPlaying, isFalse);
         p.dispose();
         async.flushMicrotasks();
       });

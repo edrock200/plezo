@@ -5261,6 +5261,12 @@ class Translations$downloads$en {
 	/// en: 'Download queued'
 	String get downloadQueued => 'Download queued';
 
+	/// en: 'Waiting for Wi-Fi'
+	String get waitingForWifi => 'Waiting for Wi-Fi';
+
+	/// en: 'Waiting for a connection'
+	String get waitingForConnection => 'Waiting for a connection';
+
 	/// en: 'Download resumed'
 	String get downloadResumed => 'Download resumed';
 
@@ -12457,6 +12463,8 @@ extension on Translations {
 			'downloads.deleteDownload' => 'Delete download',
 			'downloads.retryDownload' => 'Retry download',
 			'downloads.downloadQueued' => 'Download queued',
+			'downloads.waitingForWifi' => 'Waiting for Wi-Fi',
+			'downloads.waitingForConnection' => 'Waiting for a connection',
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
@@ -12504,10 +12512,10 @@ extension on Translations {
 			'downloads.removeListSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"?',
 			'downloads.deleteSyncRuleDownloads' => 'Also delete associated downloads',
 			'downloads.deleteSyncRuleDownloadsDescription' => 'Downloads used by another sync rule or profile will be kept.',
-			'downloads.syncRuleCreated' => ({required Object count}) => 'Sync rule created — keeping ${count} unwatched episodes',
-			'downloads.syncRuleUpdated' => 'Sync rule updated',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.syncRuleCreated' => ({required Object count}) => 'Sync rule created — keeping ${count} unwatched episodes',
+			'downloads.syncRuleUpdated' => 'Sync rule updated',
 			'downloads.syncRuleRemoved' => 'Sync rule removed',
 			'downloads.syncRuleAndDownloadsRemoved' => 'Sync rule and associated downloads removed',
 			'downloads.syncRuleCleanupBusy' => 'Sync rules are currently updating. Try again in a moment.',
@@ -13018,10 +13026,10 @@ extension on Translations {
 			'addServer.siloDeviceTooManyRequests' => 'Too many sign-in attempts. Trying again shortly.',
 			'addServer.siloDeviceFailed' => 'Couldn\'t get a sign-in code.',
 			'addServer.siloDeviceUpdateRequired' => 'This server needs an update before this device can sign in.',
-			'addServer.siloDevicePasswordOnly' => 'This server only supports password sign-in.',
-			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloDevicePasswordOnly' => 'This server only supports password sign-in.',
+			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
 			'addServer.siloShowNewCode' => 'Show a new code',
 			'addServer.siloTryAgain' => 'Try again',
 			'addServer.siloChangeServer' => 'Change server',

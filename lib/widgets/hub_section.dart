@@ -21,6 +21,7 @@ import '../media/media_hub.dart';
 import '../media/media_item.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../screens/hub_detail_screen.dart';
+import '../utils/card_play_key.dart';
 import '../utils/media_navigation_helper.dart';
 import 'card_inflation_budget.dart';
 import 'expand_on_focus.dart';
@@ -176,6 +177,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
   // animation so a drag chains into one continuous glide.
   static Duration get _navigationScrollDuration => FocusTheme.navigationScrollDuration();
   final _selectLongPress = DpadSelectLongPressController();
+  final _playKey = CardPlayKey();
 
   @override
   void initState() {
@@ -382,6 +384,13 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
       onLongPress: _showContextMenuForCurrentItem,
     );
     if (selectResult != KeyEventResult.ignored) return selectResult;
+
+    // Rows with their own activation keep the key out of it.
+    if (widget.onItemTap == null) {
+      final focused = _focusedIndex < widget.hub.items.length ? widget.hub.items[_focusedIndex] : null;
+      final playResult = _playKey.handle(context, event, focused);
+      if (playResult != KeyEventResult.ignored) return playResult;
+    }
 
     if (widget.onBack != null) {
       final backResult = handleBackKeyAction(event, widget.onBack!);

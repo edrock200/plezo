@@ -457,6 +457,13 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
 
   void _handleEdgeAdjustmentEvent(MobileEdgeAdjustmentEvent event) {
     final side = event.side;
+    // A hold already playing at 2x keeps the finger: drifting along the edge
+    // must not turn into brightness or volume (Silo Android #1437).
+    if (_isLongPressing &&
+        event.type != MobileEdgeAdjustmentEventType.ended &&
+        event.type != MobileEdgeAdjustmentEventType.cancelled) {
+      return;
+    }
     switch (event.type) {
       case MobileEdgeAdjustmentEventType.none:
         return;
@@ -904,7 +911,7 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
 
   /// Handle long-press start - activate 2x speed
   void _handleLongPressStart() {
-    if (!widget.canControl || widget.isLive) return;
+    if (!widget.canControl || widget.isLive || !widget.player.state.playing) return;
 
     _setControlsState(() {
       _isLongPressing = true;

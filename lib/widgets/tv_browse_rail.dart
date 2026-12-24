@@ -24,6 +24,7 @@ import '../services/settings_service.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/layout_constants.dart';
 import '../utils/media_image_helper.dart';
+import '../utils/card_play_key.dart';
 import '../utils/media_navigation_helper.dart';
 import '../utils/provider_extensions.dart';
 import 'animated_dim_scrim.dart';
@@ -494,6 +495,7 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
   List<double> _sectionHeights = const [];
   double _sectionMaxScrollExtent = 0;
   final _selectLongPress = DpadSelectLongPressController();
+  final _playKey = CardPlayKey();
   bool _hasUserInteracted = false;
   bool _hasUserChangedHub = false;
   int _verticalScrollGeneration = 0;
@@ -835,6 +837,15 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
         onShortPress: _activateCurrentItem,
         onLongPress: _showContextMenuForCurrentItem,
       );
+    }
+
+    final playHub = _activeHub;
+    if (playHub != null && !_isPersonHub(playHub)) {
+      final playResult = _playKey.handle(context, event, _itemAtSlot(playHub, _itemIndex));
+      if (playResult != KeyEventResult.ignored) {
+        _hasUserInteracted = true;
+        return playResult;
+      }
     }
 
     if (widget.onBack != null) {

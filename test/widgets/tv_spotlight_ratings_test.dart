@@ -147,4 +147,18 @@ void main() {
     expect(find.text('Heists'), findsOneWidget);
     expect(find.text(t.playlists.itemCount(count: '12')), findsOneWidget);
   });
+
+  testWidgets('a started title shows what is left instead of its length (Silo Android #1353)', (tester) async {
+    await _pumpSpotlight(
+      tester,
+      const MediaItem.silo(
+        id: 'movie:m',
+        kind: MediaKind.movie,
+        title: 'Started',
+        durationMs: 7_200_000,
+        viewOffsetMs: 5_430_000,
+      ),
+    );
+    expect(find.text(t.discover.minutesLeft(minutes: 30)), findsOneWidget);
+  });
 }

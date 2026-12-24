@@ -4,6 +4,27 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: the right subtitles at the start:** with subtitle tracks inside the video file, Plezilo could count them differently from the server. *Auto* or a remembered choice could then start another language, or be saved under the wrong track. Both now count the same way.
+- **Silo: subtitle choices closer to what you asked for:**
+  - A regional language such as Brazilian Portuguese is picked before European Portuguese when both are there.
+  - Subtitles that transcribe a commentary are only picked when nothing else fits, or when that is what you chose before.
+  - Tracks for the hard of hearing are marked *SDH*, and long subtitle names use two lines.
+- **Silo audiobooks:**
+  - Your place is kept when the server cannot be reached, and sent later. A book opened and closed again no longer overwrites a newer place.
+  - The player shows the time left in the chapter, and the time left in the book follows your speed.
+  - The chapter list opens on the chapter you are in and marks the ones you finished. A book in several files without chapters lists its parts.
+  - Pressing pause while a book is loading now counts.
+- **Silo: Dolby Vision and HDR marks** now show on a title's page.
+- **Silo collections show every title:** a collection opened from a library page only showed that library's titles. It now shows all of them.
+- **Silo: library pages stay up to date:** when you come back to a library page, new titles and what you watched elsewhere appear, without moving the list.
+- **Silo Calendar** opens on the view you last chose.
+- **Play from the remote:** the *Play* button on a movie or episode card starts it right away. *(every server type)*
+- **Back on an early *Play Next* card** closes the card and the episode plays on, instead of leaving the player. *(every server type)*
+- **Pictures come back by themselves:** a poster that failed because of the network or a busy server is tried again after 2, 5 and 15 seconds, and when you return to the app. *(every server type)*
+- **TV Home:** a title you started shows the minutes left instead of its length. *(every server type)*
+- **Phones:** holding for 2x speed near the edge of the screen no longer changes the brightness or volume, and does nothing while paused. *(every server type)*
+- **Downloads** that wait say why: *Waiting for Wi-Fi* or *Waiting for a connection*. *(every server type)*
+
 ## silo-preview-2.92.0
 
 Released 2026-12-24. Android and Windows.

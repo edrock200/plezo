@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/media_item.dart';
+import '../../media/ids.dart';
 import '../../media/media_server_client.dart';
 import '../../services/media_controls_manager.dart';
+import '../../services/offline_watch_sync_service.dart';
 import '../../services/silo/silo_audiobook.dart';
 import '../../services/silo/silo_audiobook_player.dart';
 import '../../services/silo/silo_client.dart';
@@ -46,6 +49,9 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
   SiloAudiobookDetail? _detail;
   bool _loading = true;
 
+  /// Where the player stopped when the server did not take it.
+  double? _unsentSeconds;
+
   final _playFocus = FocusNode(debugLabel: 'audiobook_play');
   final _startOverFocus = FocusNode(debugLabel: 'audiobook_start_over');
   final _retryFocus = FocusNode(debugLabel: 'audiobook_retry');
@@ -81,10 +87,13 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
       _loading = true;
     });
     final backend = _backend ??= _resolveBackend();
+    await _sendUnsent();
+    if (!mounted) return;
     try {
       if (backend == null) throw StateError('No Silo client for ${widget.item.serverId}');
-      final detail = await backend.fetchAudiobook(widget.item.id);
+      var detail = await backend.fetchAudiobook(widget.item.id);
       if (!mounted) return;
+      if (_unsentSeconds case final seconds?) detail = detail.atPosition(seconds);
       _syncChapterNodes(detail.timeline?.chapters.length ?? 0);
       setState(() {
         _detail = detail;
@@ -96,11 +105,46 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
     } catch (error, stackTrace) {
       appLogger.w('Failed to load Silo audiobook', error: error, stackTrace: stackTrace);
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        if (_unsentSeconds case final seconds?) _detail = _detail?.atPosition(seconds);
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _retryFocus.requestFocus();
       });
     }
+  }
+
+  String get _globalKey => widget.item.globalKey;
+
+  /// Sends a place this device kept while the server was out of reach before
+  /// the book is read, so Resume starts from it.
+  Future<void> _sendUnsent() async {
+    final sync = context.read<OfflineWatchSyncService?>();
+    if (sync == null) return;
+    try {
+      if (await sync.getLocalViewOffset(_globalKey) == null) {
+        _unsentSeconds = null;
+        return;
+      }
+      await sync.syncPendingItems().timeout(const Duration(seconds: 5), onTimeout: () {});
+      if (await sync.getLocalViewOffset(_globalKey) == null) _unsentSeconds = null;
+    } catch (e) {
+      appLogger.d('Silo audiobook: the kept place could not be sent', error: e);
+    }
+  }
+
+  Future<void> _keepPlace(OfflineWatchSyncService? sync, double seconds, double total) async {
+    _unsentSeconds = seconds;
+    final serverId = widget.item.serverId;
+    if (sync == null || serverId == null) return;
+    await sync.queueProgressUpdate(
+      serverId: ServerId(serverId),
+      itemId: widget.item.id,
+      viewOffset: (seconds * 1000).round(),
+      duration: (total * 1000).round(),
+      mayFinish: false,
+    );
   }
 
   void _syncChapterNodes(int count) {
@@ -116,6 +160,7 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
     final detail = _detail;
     final backend = _backend;
     if (detail == null || backend == null || detail.timeline == null) return;
+    final sync = context.read<OfflineWatchSyncService?>();
     final player =
         widget.playerOverride?.call(detail) ??
         SiloAudiobookPlayer(
@@ -125,6 +170,7 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
           client: _client,
           engineFactory: MpvSiloAudiobookEngine.new,
           mediaControlsFactory: MediaControlsManager.new,
+          onPlaceNotSaved: (seconds, total) => _keepPlace(sync, seconds, total),
         );
     await Navigator.of(context).push(
       MaterialPageRoute<void>(

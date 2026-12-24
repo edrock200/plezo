@@ -98,6 +98,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     this.mediaItem,
     this.client,
     this.mediaControlsFactory,
+    this.onPlaceNotSaved,
     this.progressInterval = const Duration(seconds: 10),
     @visibleForTesting this.claimAudio,
   }) : _bookSeconds = ValueNotifier(detail.resumeSeconds);
@@ -118,6 +119,10 @@ class SiloAudiobookPlayer extends ChangeNotifier {
 
   /// The OS media session (null in tests: none).
   final MediaControlsManager Function()? mediaControlsFactory;
+
+  /// Told about a whole-book place the server did not take (no connection), so
+  /// it can be kept on the device and sent later (Silo Android #1360).
+  final Future<void> Function(double bookSeconds, double totalSeconds)? onPlaceNotSaved;
 
   SiloAudiobookEngine? _engine;
   final List<StreamSubscription<Object?>> _subs = [];
@@ -146,6 +151,16 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   bool _reportingStopped = false;
   String? _error;
   double _speed = 1.0;
+
+  /// What the listener wants once the current load ends: a pause that arrives
+  /// while a part loads must win over the load (Silo Android #1346).
+  bool _wantPlay = false;
+
+  /// The last place the engine had loaded. Only this is ever saved: a chapter
+  /// that never opened is not where the listener is (Silo Android #1360).
+  double? _heardSeconds;
+  double? _savedSeconds;
+  Future<void>? _saving;
 
   bool get isPlaying => _playing;
   bool get isLoading => _loading;
@@ -201,6 +216,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   /// Retire the current session and open the part holding [seconds].
   Future<void> _loadAt(double seconds, {required bool play}) async {
     if (_closing || _endedByServer) return;
+    _wantPlay = play;
     final generation = ++_generation;
     final previous = _stream;
     final previousPart = _part;
@@ -233,8 +249,12 @@ class SiloAudiobookPlayer extends ChangeNotifier {
       return;
     }
     try {
-      await engine.open(stream.url, headers: stream.headers, start: _duration(local), play: play);
+      final opensPlaying = _wantPlay;
+      await engine.open(stream.url, headers: stream.headers, start: _duration(local), play: opensPlaying);
       if (_speed != 1.0) await engine.setRate(_speed);
+      if (generation == _generation && !_closing && _wantPlay != opensPlaying) {
+        await (_wantPlay ? engine.play() : engine.pause());
+      }
     } catch (error) {
       if (generation != _generation || _closing) return;
       unawaited(backend.stopPart(stream, local));
@@ -247,7 +267,8 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     }
     _stream = stream;
     _loading = false;
-    _playing = play;
+    _playing = _wantPlay;
+    _heardSeconds = seconds;
     _startProgressTimer();
     notifyListeners();
     _publishState(force: true);
@@ -272,6 +293,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     if (_closing || part == null || _stream == null || _loading) return;
     final chapter = chapterIndex;
     _bookSeconds.value = timeline.clamp(part.offsetSeconds + local.inMilliseconds / 1000.0);
+    _heardSeconds = bookSeconds;
     // The page names the chapter and dims Next Chapter in the last one.
     if (chapterIndex != chapter) notifyListeners();
   }
@@ -289,7 +311,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     final stream = _stream!;
     _stream = null;
     unawaited(backend.stopPart(stream, _localSeconds()));
-    unawaited(backend.syncBookProgress(detail.id, bookSeconds, timeline.totalSeconds));
+    unawaited(_savePlace());
     _fail(t.siloAudio.playbackFailed);
   }
 
@@ -305,8 +327,9 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     _stream = null;
     _stopProgressTimer();
     _bookSeconds.value = timeline.totalSeconds;
+    _heardSeconds = timeline.totalSeconds;
     unawaited(backend.stopPart(stream, part.durationSeconds));
-    unawaited(backend.syncBookProgress(detail.id, timeline.totalSeconds, timeline.totalSeconds));
+    unawaited(_savePlace());
     _playing = false;
     _finished = true;
     notifyListeners();
@@ -321,6 +344,37 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   // -------------------------------------------------------------------------
   // Progress and #708
   // -------------------------------------------------------------------------
+
+  /// Save the place last heard, once: a place already saved (or on its way) is
+  /// not stamped again, so closing a book left paused for hours does not beat
+  /// progress made since on another device.
+  Future<void> _savePlace() async {
+    final place = _heardSeconds;
+    if (place == null || place <= 0) return;
+    if (_savedSeconds == place) {
+      await _saving;
+      return;
+    }
+    _savedSeconds = place;
+    await (_saving = _sendPlace(place));
+  }
+
+  Future<void> _sendPlace(double place) async {
+    if (await backend.syncBookProgress(detail.id, place, timeline.totalSeconds)) return;
+    // A newer place is already on its way; it speaks for this one too.
+    if (_savedSeconds != place) return;
+    final keep = onPlaceNotSaved;
+    try {
+      if (keep == null) {
+        _savedSeconds = null;
+      } else {
+        await keep(place, timeline.totalSeconds);
+      }
+    } catch (e) {
+      _savedSeconds = null;
+      appLogger.w('Silo audiobook place could not be kept for later', error: e);
+    }
+  }
 
   void _startProgressTimer() {
     _progressTimer?.cancel();
@@ -342,8 +396,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     if (stream == null || _closing || _reportingStopped) return;
     final paused = !_playing;
     final local = _localSeconds();
-    final book = bookSeconds;
-    unawaited(backend.syncBookProgress(detail.id, book, timeline.totalSeconds));
+    unawaited(_savePlace());
     final answer = await backend.sendProgress(stream, local, paused: paused);
     // Only answers about the session playing now count: a late one for the
     // previous part's session must not end or renew this one.
@@ -389,7 +442,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   Future<void> _leaveServerEndedSession() async {
     if (_closing || _endedByServer) return;
     appLogger.i('Silo audiobook: the server ended this playback session; not starting another');
-    unawaited(backend.syncBookProgress(detail.id, bookSeconds, timeline.totalSeconds));
+    unawaited(_savePlace());
     _endedByServer = true;
     _stream = null;
     _generation++;
@@ -406,10 +459,14 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   // Transport
   // -------------------------------------------------------------------------
 
-  Future<void> togglePlay() => _playing ? pause() : play();
+  Future<void> togglePlay() => (_loading ? _wantPlay : _playing) ? pause() : play();
 
   Future<void> play() async {
-    if (_closing || _endedByServer || _loading) return;
+    if (_closing || _endedByServer) return;
+    if (_loading) {
+      _wantPlay = true;
+      return;
+    }
     if (_finished) {
       // Replay from the start.
       await _loadAt(0, play: true);
@@ -432,7 +489,18 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   }
 
   Future<void> pause() async {
-    if (_closing || !_playing) return;
+    if (_closing) return;
+    if (_loading) {
+      // Paused while a part loads: it opens paused.
+      _wantPlay = false;
+      if (_playing) {
+        _playing = false;
+        notifyListeners();
+        _publishState(force: true);
+      }
+      return;
+    }
+    if (!_playing) return;
     await _engine?.pause();
     _playing = false;
     notifyListeners();
@@ -450,6 +518,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     if (stream != null && !_loading && part.index == _part?.index) {
       _finished = false;
       _bookSeconds.value = target;
+      _heardSeconds = target;
       await _engine?.seek(_duration(SiloAudiobookTimeline.localTime(part, target)));
       _publishState(force: true);
       return;
@@ -462,7 +531,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _loadAt(target, play: _playing || _loading || _finished);
+    await _loadAt(target, play: _loading ? _wantPlay : _playing || _finished);
   }
 
   Future<void> skip(double deltaSeconds) => seekTo(bookSeconds + deltaSeconds);
@@ -496,7 +565,6 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     if (_closing) return;
     final stream = _stream;
     final local = _localSeconds();
-    final book = bookSeconds;
     _closing = true;
     _generation++;
     _stream = null;
@@ -518,7 +586,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     _engine = null;
     await Future.wait<void>([
       if (stream != null) backend.stopPart(stream, local),
-      if (book > 0 && !_finished) backend.syncBookProgress(detail.id, book, timeline.totalSeconds),
+      _savePlace(),
       if (engine != null)
         () async {
           try {

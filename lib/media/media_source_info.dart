@@ -220,6 +220,9 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   final bool external;
   final bool usesExternalDelivery;
 
+  /// Subtitles for the deaf and hard of hearing, when the server says so.
+  final bool hearingImpaired;
+
   MediaSubtitleTrack({
     required this.id,
     this.index,
@@ -233,6 +236,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
     this.key,
     this.external = false,
     this.usesExternalDelivery = false,
+    this.hearingImpaired = false,
   });
 
   TrackLabel get label {
@@ -246,6 +250,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
       languageCode: languageCode,
       codec: codec,
       forced: forced,
+      hearingImpaired: hearingImpaired,
       displayTitle: displayTitle,
       index: visibleIndex,
     );
@@ -284,6 +289,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
       key: dropSidecarIdentity ? null : key,
       external: external,
       usesExternalDelivery: dropSidecarIdentity ? false : usesExternalDelivery,
+      hearingImpaired: hearingImpaired,
     );
   }
 }

@@ -321,14 +321,62 @@ abstract final class SiloMappers {
     return '$height';
   }
 
+  /// The number the playback plan and the subtitle inventory give each
+  /// `subtitle_tracks` row (`combined_index`): the external files first, in
+  /// list order, then the embedded tracks after them. The row's own `index`
+  /// is the stream's place in the container (video and audio included), so
+  /// it names another track there.
+  static List<int> combinedSubtitleIndexes(List<Map> tracks) {
+    var external = 0;
+    var embedded = tracks.where((t) => t['external'] == true).length;
+    return [for (final track in tracks) track['external'] == true ? external++ : embedded++];
+  }
+
+  /// The file's picture, for the HDR / Dolby Vision labels (Silo Android
+  /// #1329). The version's own `hdr` flag stands in for a track without one.
+  static MediaStream? _videoStream(Map<String, dynamic> version, String fileId) {
+    final tracks = version['video_tracks'];
+    final track = (tracks is List ? tracks.whereType<Map>().firstOrNull : null) ?? const {};
+    final range = [
+      track['video_range_type'],
+      track['hdr_format'],
+      track['dolby_vision'],
+    ].whereType<String>().join(' ').toLowerCase();
+    final profile = flexibleInt(track['dv_profile']);
+    final dolbyVision =
+        (profile != null && profile > 0) ||
+        track['dolby_vision'] == true ||
+        range.contains('dolby') ||
+        range.contains('dovi') ||
+        range.split(RegExp('[^a-z0-9]+')).contains('dv');
+    final hdr =
+        dolbyVision ||
+        track['hdr'] == true ||
+        version['hdr'] == true ||
+        range.contains('hdr') ||
+        range.contains('hlg') ||
+        range.contains('pq');
+    if (!hdr) return null;
+    return MediaStream(
+      id: 'file:$fileId:video:0',
+      kind: MediaStreamKind.video,
+      index: 0,
+      codec: _string(track['codec']) ?? _string(version['codec_video']),
+      hdr: hdr,
+      dolbyVision: dolbyVision,
+      dolbyVisionProfile: profile,
+    );
+  }
+
   static List<MediaStream> _streams(Map<String, dynamic> version) {
     final out = <MediaStream>[];
     final fileId = _string(version['file_id']) ?? '';
+    if (_videoStream(version, fileId) case final video?) out.add(video);
     final audio = version['audio_tracks'];
     if (audio is List) {
       var position = 0;
       for (final track in audio.whereType<Map>()) {
-        final index = flexibleInt(track['index']) ?? position;
+        final index = position;
         out.add(
           MediaStream(
             id: 'file:$fileId:audio:$index',
@@ -347,10 +395,10 @@ abstract final class SiloMappers {
     }
     final subs = version['subtitle_tracks'];
     if (subs is List) {
-      var position = 0;
-      for (final track in subs.whereType<Map>()) {
-        final index = flexibleInt(track['index']) ?? position;
-        position++;
+      final tracks = subs.whereType<Map>().toList();
+      final indexes = combinedSubtitleIndexes(tracks);
+      for (final (position, track) in tracks.indexed) {
+        final index = indexes[position];
         // A track the server cannot show is never offered (Silo Android #776).
         if (SiloSubtitleRules.isUnplayable(track)) continue;
         out.add(
@@ -936,7 +984,8 @@ abstract final class SiloMappers {
     if (rawAudio is List) {
       var position = 0;
       for (final track in rawAudio.whereType<Map>()) {
-        final index = (track['index'] as num?)?.toInt() ?? position;
+        // The plan counts audio by place in the list; `index` is the container's.
+        final index = position;
         final isDefault = track['default'] == true;
         audio.add(
           MediaAudioTrack(
@@ -957,10 +1006,10 @@ abstract final class SiloMappers {
     final subs = <MediaSubtitleTrack>[];
     final rawSubs = version['subtitle_tracks'];
     if (rawSubs is List) {
-      var position = 0;
-      for (final track in rawSubs.whereType<Map>()) {
-        final index = (track['index'] as num?)?.toInt() ?? position;
-        position++;
+      final tracks = rawSubs.whereType<Map>().toList();
+      final indexes = combinedSubtitleIndexes(tracks);
+      for (final (position, track) in tracks.indexed) {
+        final index = indexes[position];
         // Silo Android #776: a track no route can show (the playback
         // inventory's `unplayable`, or an embedded track without a codec) is
         // left out, so no picker offers it and automatic selection never
@@ -977,6 +1026,7 @@ abstract final class SiloMappers {
             title: track['title']?.toString(),
             selected: false,
             forced: track['forced'] == true,
+            hearingImpaired: track['hearing_impaired'] == true,
             external: track['external'] == true,
             usesExternalDelivery: sidecarSubtitleIndexes.contains(index),
           ),

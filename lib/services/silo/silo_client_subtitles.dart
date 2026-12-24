@@ -94,7 +94,7 @@ mixin _SiloSubtitleMethods on MediaServerCacheMixin, _SiloPlaybackMethods {
     for (final track in session.audioTracks) {
       audio.add(
         SiloAiAudioSource(
-          index: (track['index'] as num?)?.toInt() ?? position,
+          index: position,
           language: track['language']?.toString(),
           title: track['title']?.toString(),
           codec: track['codec']?.toString(),

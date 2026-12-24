@@ -15,6 +15,10 @@ class FakeSiloAudiobookBackend implements SiloAudiobookBackend {
   SiloAudiobookProgressAnswer? nextProgress;
   SiloAudiobookProgressAnswer? alwaysProgress;
   bool failNextStart = false;
+  bool failSyncs = false;
+
+  /// Holds the next part start until completed.
+  Completer<void>? holdStart;
   int _sessions = 0;
 
   @override
@@ -27,6 +31,7 @@ class FakeSiloAudiobookBackend implements SiloAudiobookBackend {
       failNextStart = false;
       throw StateError('start failed');
     }
+    await holdStart?.future;
     _sessions++;
     return SiloAudiobookStream(
       sessionId: 'sess-$_sessions',
@@ -53,8 +58,10 @@ class FakeSiloAudiobookBackend implements SiloAudiobookBackend {
       stops.add((stream.sessionId, localSeconds));
 
   @override
-  Future<void> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async =>
-      syncs.add((bookSeconds, totalSeconds));
+  Future<bool> syncBookProgress(String bookId, double bookSeconds, double totalSeconds) async {
+    syncs.add((bookSeconds, totalSeconds));
+    return !failSyncs;
+  }
 }
 
 /// An audio engine driven by the test.
@@ -66,6 +73,7 @@ class FakeSiloAudiobookEngine implements SiloAudiobookEngine {
 
   final opened = <(String, Duration, bool)>[];
   final seeks = <Duration>[];
+  final calls = <String>[];
   double rate = 1.0;
   bool stopped = false;
 
@@ -94,9 +102,9 @@ class FakeSiloAudiobookEngine implements SiloAudiobookEngine {
   }
 
   @override
-  Future<void> play() async {}
+  Future<void> play() async => calls.add('play');
   @override
-  Future<void> pause() async {}
+  Future<void> pause() async => calls.add('pause');
   @override
   Future<void> seek(Duration position) async => seeks.add(position);
   @override

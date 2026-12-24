@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:cached_network_image_ce/cached_network_image.dart' show HttpExceptionWithStatus;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
@@ -34,6 +36,20 @@ class UnresolvedImageUrl implements Exception {
   @override
   String toString() => 'No image URL could be built for $imagePath';
 }
+
+/// Whether an artwork load that failed with [error] may work a moment later
+/// (Silo Android #1498): the network or a busy server, never a picture that
+/// is missing, refused or broken.
+@visibleForTesting
+bool isRetryableArtworkError(Object error) => switch (error) {
+  HttpExceptionWithStatus(:final statusCode) => const {408, 500, 502, 503, 504}.contains(statusCode),
+  SocketException() || TimeoutException() || ClientException() || HandshakeException() || HttpException() => true,
+  _ => false,
+};
+
+/// The waits before each new try of a failed picture.
+@visibleForTesting
+const artworkRetryDelays = [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 15)];
 
 Widget blurArtwork(Widget child, {double sigma = 30, bool clip = true}) {
   if (!kBlurArtwork) return child;
@@ -205,12 +221,61 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
   (int, int, double)? _pendingTargetKey;
   Timer? _debounceTimer;
 
+  Timer? _retryTimer;
+  AppLifecycleListener? _retryOnResume;
+  int _retryAttempt = 0;
+
+  /// Bumped for each new try, so the image widget starts over.
+  int _loadGeneration = 0;
+  String? _failedUrl;
+
+  /// The URL now on screen, and whether its last try failed.
+  String? _shownUrl;
+  bool _loadFailed = false;
+
+  void _cancelRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryOnResume?.dispose();
+    _retryOnResume = null;
+    _retryAttempt = 0;
+    _failedUrl = null;
+  }
+
+  void _noteLoadFailure(String imageUrl, ImageProvider provider, Object error) {
+    if (_failedUrl != imageUrl) {
+      _cancelRetry();
+      _failedUrl = imageUrl;
+    }
+    _loadFailed = true;
+    if (_retryTimer != null || !isRetryableArtworkError(error)) return;
+    // Coming back to the app is a new chance, also after the last wait.
+    _retryOnResume ??= AppLifecycleListener(
+      onResume: () {
+        _retryAttempt = 0;
+        _retryLoad(imageUrl, provider);
+      },
+    );
+    if (_retryAttempt >= artworkRetryDelays.length) return;
+    _retryTimer = Timer(artworkRetryDelays[_retryAttempt++], () => _retryLoad(imageUrl, provider));
+  }
+
+  void _retryLoad(String imageUrl, ImageProvider provider) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    if (!mounted || !_loadFailed || _failedUrl != imageUrl || _shownUrl != imageUrl) return;
+    _loadFailed = false;
+    unawaited(provider.evict());
+    setState(() => _loadGeneration++);
+  }
+
   @override
   void didUpdateWidget(OptimizedMediaImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.imagePath != widget.imagePath ||
         oldWidget.imageType != widget.imageType ||
         oldWidget.client != widget.client) {
+      _cancelRetry();
       _debounceTimer?.cancel();
       _debounceTimer = null;
       _pendingTargetKey = null;
@@ -224,6 +289,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
 
   @override
   void dispose() {
+    _cancelRetry();
     _debounceTimer?.cancel();
     _debounceTimer = null;
     super.dispose();
@@ -472,6 +538,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       imageType: widget.imageType,
     );
 
+    _shownUrl = imageUrl;
     if (imageUrl.isEmpty) {
       // An unresolvable URL (no client, offline, suppressed transcode) is a
       // load failure from the caller's point of view, so honour its own
@@ -503,6 +570,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       return _withArtworkDim(
         widget.artworkDim,
         (tint) => Image(
+          key: ValueKey(_loadGeneration),
           image: resizedProvider,
           width: widget.width,
           height: widget.height,
@@ -513,7 +581,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
           alignment: widget.alignment,
           color: tint,
           colorBlendMode: tint == null ? null : BlendMode.srcATop,
-          errorBuilder: _networkErrorBuilder(imageUrl),
+          errorBuilder: _networkErrorBuilder(imageUrl, resizedProvider),
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
             if (wasSynchronouslyLoaded || frame != null) return child;
             return _buildPlaceholder(context, imageUrl);
@@ -523,6 +591,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
     }
 
     return _FadeInNetworkImage(
+      key: ValueKey(_loadGeneration),
       image: resizedProvider,
       width: widget.width,
       height: widget.height,
@@ -531,13 +600,14 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       alignment: widget.alignment,
       duration: widget.fadeInDuration,
       placeholderBuilder: (context) => _buildPlaceholder(context, imageUrl),
-      errorBuilder: _networkErrorBuilder(imageUrl),
+      errorBuilder: _networkErrorBuilder(imageUrl, resizedProvider),
       artworkDim: widget.artworkDim,
     );
   }
 
-  ImageErrorWidgetBuilder _networkErrorBuilder(String imageUrl) {
+  ImageErrorWidgetBuilder _networkErrorBuilder(String imageUrl, ImageProvider provider) {
     return (context, error, stackTrace) {
+      _noteLoadFailure(imageUrl, provider, error);
       _imageFailureCount++;
       final now = DateTime.now();
       if (now.difference(_lastFailureLog) >= _logInterval) {
@@ -754,6 +824,7 @@ class _LogoTitleGraceState extends State<LogoTitleGrace> {
 /// AnimatedSwitcher cross-fade this replaces.
 class _FadeInNetworkImage extends StatefulWidget {
   const _FadeInNetworkImage({
+    super.key,
     required this.image,
     required this.width,
     required this.height,

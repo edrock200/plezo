@@ -159,6 +159,7 @@ class TrackLabelBuilder {
     String? languageCode,
     String? codec,
     bool forced = false,
+    bool hearingImpaired = false,
     String? displayTitle,
     required int index,
   }) {
@@ -168,11 +169,27 @@ class TrackLabelBuilder {
       title: cleanedTitle,
       displayTitle: cleanSubtitleTitle(displayTitle, codec: codec),
       rawLanguageValues: [language, languageCode],
-      techParts: [if (codec != null && codec.isNotEmpty) CodecUtils.formatSubtitleCodec(codec)],
+      techParts: [
+        // Two tracks of one language otherwise read the same (Silo Android #1331).
+        if (hearingImpaired && !titleSaysHearingImpaired(cleanedTitle ?? displayTitle)) 'SDH',
+        if (codec != null && codec.isNotEmpty) CodecUtils.formatSubtitleCodec(codec),
+      ],
       fallbackLabel: (n) => t.videoControls.subtitleTrack(n: n),
       index: index,
       forced: forced || titleSaysForced(cleanedTitle),
     );
+  }
+
+  static final _sdhToken = RegExp(r'(^|[^a-z0-9])(cc|sdh)([^a-z0-9]|$)');
+
+  /// Whether a track's name already says it is for the hard of hearing.
+  static bool titleSaysHearingImpaired(String? title) {
+    final value = title?.toLowerCase();
+    if (value == null) return false;
+    return value.contains('closed caption') ||
+        value.contains('hearing impaired') ||
+        value.contains('hearing-impaired') ||
+        _sdhToken.hasMatch(value);
   }
 
   /// Primary ladder: language → title → displayTitle → localized fallback. The

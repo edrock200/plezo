@@ -19,6 +19,9 @@ enum SiloCalendarFilter {
 
   const SiloCalendarFilter(this.wire);
   final String wire;
+
+  static SiloCalendarFilter fromWire(String? wire) =>
+      values.firstWhere((filter) => filter.wire == wire, orElse: () => following);
 }
 
 /// The poster pills Silo's apps draw (Silo Android #722 `calendarBadgeLabel`):

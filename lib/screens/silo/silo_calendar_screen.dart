@@ -11,6 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../../services/settings_service.dart';
 import '../../services/silo/silo_calendar.dart';
 import '../../services/silo/silo_client.dart';
+import '../../services/storage_service.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_icon.dart';
@@ -59,7 +60,34 @@ class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_openRememberedView());
+  }
+
+  /// Opens on the view this profile last chose (Silo Android #1416).
+  Future<void> _openRememberedView() async {
+    final seq = _seq;
+    try {
+      final saved = SiloCalendarFilter.fromWire((await StorageService.getInstance()).getSiloCalendarFilter());
+      // A view picked meanwhile wins.
+      if (!mounted || seq != _seq) return;
+      if (saved != _filter) {
+        final hadFocus = _filterFocus[_filter]!.hasFocus;
+        setState(() => _filter = saved);
+        if (hadFocus) _filterFocus[saved]!.requestFocus();
+      }
+    } catch (e) {
+      appLogger.d('Silo calendar: the last view could not be read', error: e);
+      if (!mounted || seq != _seq) return;
+    }
+    await _load();
+  }
+
+  Future<void> _rememberView(SiloCalendarFilter filter) async {
+    try {
+      await (await StorageService.getInstance()).saveSiloCalendarFilter(filter.wire);
+    } catch (e) {
+      appLogger.d('Silo calendar: the view could not be saved', error: e);
+    }
   }
 
   @override
@@ -101,6 +129,7 @@ class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
   void _setFilter(SiloCalendarFilter filter) {
     if (filter == _filter) return;
     _filter = filter;
+    unawaited(_rememberView(filter));
     unawaited(_load());
   }
 
