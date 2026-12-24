@@ -348,6 +348,15 @@ SubtitlePreference? sessionPreferenceForSourceSubtitleChoice(
 
 enum _SubtitleSelectionSlot { primary, secondary }
 
+/// The newest seek asked for while a reload of the playing item replaces its
+/// stream; null until one is.
+class _ReloadSeek {
+  _ReloadSeek(this.attempt);
+
+  final _PlaybackAttempt attempt;
+  Duration? target;
+}
+
 /// Handle for one playback attempt (initial start or in-place reload).
 /// Async continuations check [isCurrent] after every await while the screen
 /// is mounted and not exiting, the captured player is active, and no newer
@@ -630,6 +639,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// a failed in-place source switch restores the latter.
   _PlaybackOpenRequest? _currentOpenRequest;
   _PlaybackOpenRequest? _workingOpenRequest;
+
+  /// Holds seeks while the playing item's stream is replaced in place.
+  _ReloadSeek? _reloadSeek;
 
   /// Focus target for the failure views' primary action.
   ///

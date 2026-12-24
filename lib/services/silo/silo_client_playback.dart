@@ -1200,6 +1200,11 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
         leaveNotice: end.notice,
       );
 
+  bool isPlaybackSessionLive(String playSessionId) {
+    final session = _sessions[playSessionId];
+    return session != null && !session.stopped && session.stopping == null;
+  }
+
   /// One progress post before the player replaces [playSessionId] with a
   /// fresh session (a seek outside the open stream, a track or quality
   /// change, stream recovery, Retry). Plezilo restarts by starting a new

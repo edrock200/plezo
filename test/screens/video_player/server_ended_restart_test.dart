@@ -265,6 +265,9 @@ class _GuardedClient with PlaybackReportRecorder implements MediaServerClient, P
   }
 
   @override
+  bool isPlaybackSessionLive(String playSessionId) => true;
+
+  @override
   Future<void> confirmPlaybackSessionBeforeRestart(String playSessionId) async {
     confirmed.add(playSessionId);
     final end = ended;

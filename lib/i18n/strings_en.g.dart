@@ -7781,6 +7781,9 @@ class Translations$siloCollections$en {
 
 	/// en: 'Also in'
 	String get alsoIn => 'Also in';
+
+	/// en: 'Add to Collection'
+	String get addToCollection => 'Add to Collection';
 }
 
 // Path: siloMemberships
@@ -13351,6 +13354,7 @@ extension on Translations {
 			'siloForYou.emptyHint' => 'Titles you save on this Silo profile show up here.',
 			'siloCollections.byOwner' => ({required Object owner}) => 'by ${owner}',
 			'siloCollections.alsoIn' => 'Also in',
+			'siloCollections.addToCollection' => 'Add to Collection',
 			'siloMemberships.addToFavorites' => 'Add to Favorites',
 			'siloMemberships.removeFromFavorites' => 'Remove from Favorites',
 			'siloMemberships.addedToFavorites' => 'Added to Favorites',

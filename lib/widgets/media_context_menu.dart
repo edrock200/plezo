@@ -30,6 +30,7 @@ import '../utils/download_utils.dart';
 import '../utils/focus_utils.dart';
 import '../utils/global_key_utils.dart';
 import '../providers/download_provider.dart';
+import '../services/silo/silo_client.dart';
 import '../services/silo/silo_mappers.dart';
 import '../services/silo/silo_memberships.dart';
 import '../providers/multi_server_provider.dart';
@@ -48,6 +49,7 @@ import '../utils/dialogs.dart';
 import '../utils/downloads_folder_actions.dart';
 import '../services/external_player_service.dart';
 import 'collection_picker_dialog.dart';
+import 'silo_collection_picker_dialog.dart';
 import '../screens/plex_match_screen.dart';
 import '../screens/media_detail_screen.dart';
 import '../screens/metadata_edit_screen.dart';
@@ -150,6 +152,12 @@ class _MenuContext {
       itemBackend != MediaBackend.silo &&
       itemBackend != MediaBackend.tofa &&
       itemBackend != MediaBackend.iptv;
+
+  /// Silo, Tofa and IPTV clients have no playlists to add to.
+  bool get hasPlaylists => switch (itemBackend) {
+    MediaBackend.silo || MediaBackend.tofa || MediaBackend.iptv => false,
+    _ => true,
+  };
 }
 
 /// Whether the picked entry navigated away, in which case the menu must not
@@ -832,6 +840,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         mediaItem.backend.supportsDownloads &&
         (mediaItem.isVideoContent || mediaKind == MediaKind.album || mediaKind == MediaKind.track) &&
         !SiloMappers.isAudiobook(mediaItem);
+    final isMovieOrShowKind = mediaKind == MediaKind.movie || mediaKind == MediaKind.show;
     final downloadProvider = canDownload ? Provider.of<DownloadProvider>(context, listen: false) : null;
     return [
       if (downloadProvider != null)
@@ -849,7 +858,12 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       // Add to... (for episodes, movies, shows, and seasons). Every backend
       // implements the playlist and collection create/add calls; which
       // destinations are offered follows [_MenuContext.canManageCollections].
-      if (mediaItem.isVideoContent) _MenuAction(value: 'add_to', icon: Symbols.add_rounded, label: t.common.addTo),
+      // Silo, Tofa and IPTV have no playlists: Silo offers the profile's own
+      // collections instead (Silo Android #1386).
+      if (menu.mediaClient is SiloClient && menu.itemServerOnline && isMovieOrShowKind)
+        _MenuAction(value: 'silo_collections', icon: Symbols.add_rounded, label: t.siloCollections.addToCollection),
+      if (mediaItem.isVideoContent && menu.hasPlaylists)
+        _MenuAction(value: 'add_to', icon: Symbols.add_rounded, label: t.common.addTo),
       // Delete media item (for episodes, movies, shows, and seasons). Routed
       // through `MediaServerClient.deleteMediaItem`, which every backend
       // implements (DELETE /library/metadata/{id} for Plex and
@@ -969,6 +983,15 @@ class MediaContextMenuState extends State<MediaContextMenu> {
             client,
             mediaItem,
             selected == 'silo_watchlist' ? SiloMembership.watchlist : SiloMembership.favorite,
+          );
+        }
+        break;
+      case 'silo_collections':
+        if (menu.mediaClient case final SiloClient client when context.mounted) {
+          await showScopedDialog<void>(
+            context: context,
+            builder: (_) =>
+                SiloCollectionPickerDialog(collections: client.personalCollections, contentId: mediaItem.id),
           );
         }
         break;

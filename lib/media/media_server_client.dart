@@ -1027,6 +1027,10 @@ abstract interface class PlaybackSessionRestartGuard {
   /// [PlaybackSessionTerminatedException] with `leavePlayback` when the server
   /// ended it for good.
   Future<void> confirmPlaybackSessionBeforeRestart(String playSessionId);
+
+  /// Whether [playSessionId] can still serve its stream: false once it was
+  /// stopped, so a switch the server then refuses must start it afresh.
+  bool isPlaybackSessionLive(String playSessionId);
 }
 
 /// Optional capability for clients that can fetch a season's episodes without

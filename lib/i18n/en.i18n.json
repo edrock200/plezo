@@ -3156,7 +3156,8 @@
   },
   "siloCollections": {
     "byOwner": "by ${owner}",
-    "alsoIn": "Also in"
+    "alsoIn": "Also in",
+    "addToCollection": "Add to Collection"
   },
   "siloMemberships": {
     "addToFavorites": "Add to Favorites",

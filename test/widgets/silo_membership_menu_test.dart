@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/media_item.dart';
@@ -60,6 +61,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late List<String> writes;
+  var refuseWrites = false;
   late SiloClient client;
 
   Future<GlobalKey<MediaContextMenuState>> pumpMenu(WidgetTester tester, MediaItem item) async {
@@ -67,6 +69,7 @@ void main() {
     TvDetectionService.debugSetAppleTVOverride(true);
     addTearDown(() => TvDetectionService.debugSetAppleTVOverride(null));
     writes = [];
+    refuseWrites = false;
     client = SiloClient.forTesting(
       _connection(),
       headers: _headers,
@@ -74,6 +77,38 @@ void main() {
         final path = Uri.decodeComponent(request.url.path);
         if (path.startsWith('/api/v2/watchlist/') || path.startsWith('/api/v2/favorites/')) {
           writes.add('${request.method} $path');
+          return http.Response('', 204);
+        }
+        const json = {'content-type': 'application/json'};
+        if (path == '/api/v2/collections/capabilities') {
+          return http.Response(jsonEncode({'contains_item': true}), 200, headers: json);
+        }
+        if (path == '/api/v2/collections' && request.method == 'GET') {
+          expect(request.url.queryParameters['contains_item'], 'movie:m1');
+          Map<String, Object?> row(String id, String name, {String by = 'p-owner', String type = 'manual'}) => {
+            'id': id,
+            'name': name,
+            'creator_profile_id': by,
+            'collection_type': type,
+            'item_count': 3,
+            'contains': id == 'c1',
+          };
+          return http.Response(
+            jsonEncode({
+              'items': [
+                row('c1', 'Date night'),
+                row('c2', 'Rainy days'),
+                row('c3', 'Shared by Sam', by: 'p-sam'),
+                row('c4', 'Smart', type: 'smart'),
+              ],
+            }),
+            200,
+            headers: json,
+          );
+        }
+        if (path.startsWith('/api/v2/collections/')) {
+          if (refuseWrites) return http.Response('{}', 409, headers: json);
+          writes.add('${request.method} $path ${request.body}');
           return http.Response('', 204);
         }
         return http.Response(jsonEncode({}), 404, headers: {'content-type': 'application/json'});
@@ -145,6 +180,45 @@ void main() {
 
     expect(find.text(t.explore.removeFromWatchlist), findsOneWidget);
     expect(find.text(t.siloMemberships.removeFromFavorites), findsOneWidget);
+  });
+
+  testWidgets('Add to Collection checks, adds and creates in the profile\'s own collections (Silo Android #1386)', (
+    tester,
+  ) async {
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final key = await pumpMenu(tester, _card(MediaKind.movie));
+    await open(tester, key);
+    expect(find.text(t.common.addTo), findsNothing, reason: 'Silo has no playlists');
+    await tester.tap(find.text(t.siloCollections.addToCollection));
+    await settle();
+
+    expect(find.text('Date night'), findsOneWidget);
+    expect(find.text('Shared by Sam'), findsNothing);
+    expect(find.text('Smart'), findsNothing);
+    expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
+
+    await tester.tap(find.text('Rainy days'));
+    await settle();
+    expect(writes, ['PUT /api/v2/collections/c2/items/movie:m1 {"position":0}']);
+    expect(find.byIcon(Symbols.check_circle_rounded), findsNWidgets(2));
+
+    await tester.tap(find.text('Date night'));
+    await settle();
+    expect(writes.last, 'DELETE /api/v2/collections/c1/items/movie:m1 ');
+    expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
+
+    refuseWrites = true;
+    await tester.tap(find.text('Date night'));
+    await settle();
+    expect(find.textContaining(t.collections.errorAddingToCollection), findsOneWidget);
+    expect(find.text('Rainy days'), findsOneWidget, reason: 'the picker stays open with what the server has');
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('an episode card has neither', (tester) async {

@@ -169,6 +169,85 @@ void main() {
     });
   });
 
+  testWidgets('a skip made while the stream is replaced lands on the new one (Silo Android #1582)', (tester) async {
+    final fakePlayer = _SwitchPlayer();
+    final client = _SwitchClient();
+    await withMockPlayerChannels(
+      methodChannelName: 'com.plezy/mpv_player',
+      eventChannelName: 'com.plezy/mpv_player/events',
+      testBody: () async {
+        final key = await _pushScreen(tester, db: db, fakePlayer: fakePlayer, client: client);
+
+        for (final refused in [false, true]) {
+          final opens = fakePlayer.openedUrls.length;
+          client.failNextStart = refused;
+          client.onStart = () {
+            fakePlayer.commandLog.clear();
+            unawaited(key.currentState!.debugSeekPlaybackForTesting(const Duration(minutes: 5)));
+            unawaited(key.currentState!.debugSeekPlaybackForTesting(const Duration(minutes: 9)));
+          };
+          expect(
+            await switchSource(tester, key, newAudioStreamId: refused ? 1 : 2),
+            refused ? PlaybackSourceChangeOutcome.failed : PlaybackSourceChangeOutcome.applied,
+          );
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+          expect(fakePlayer.openedUrls, hasLength(opens + (refused ? 0 : 1)));
+          expect(fakePlayer.commandLog.where((c) => c.startsWith('seek:')), ['seek:540000']);
+          expect(fakePlayer.state.position, const Duration(minutes: 9));
+        }
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+  });
+
+  testWidgets('a refused switch starts the old stream again when its session was stopped (Silo Android #1576)', (
+    tester,
+  ) async {
+    final fakePlayer = _SwitchPlayer();
+    final client = _SessionClient();
+    await withMockPlayerChannels(
+      methodChannelName: 'com.plezy/mpv_player',
+      eventChannelName: 'com.plezy/mpv_player/events',
+      testBody: () async {
+        final key = await _pushScreen(tester, db: db, fakePlayer: fakePlayer, client: client);
+        expect(await switchSource(tester, key, newAudioStreamId: 2), PlaybackSourceChangeOutcome.applied);
+
+        Future<void> refuse() async {
+          fakePlayer.setPosition(const Duration(minutes: 7));
+          client.failNextStart = true;
+          expect(
+            await switchSource(tester, key, newPreset: TranscodeQualityPreset.p720_2mbps),
+            PlaybackSourceChangeOutcome.failed,
+          );
+          for (var i = 0; i < 100; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+          }
+        }
+
+        client.live = true;
+        await refuse();
+        expect(fakePlayer.openedUrls, ['https://example.invalid/switch/original/audio-2']);
+
+        client.live = false;
+        await refuse();
+        expect(fakePlayer.openedUrls, [
+          'https://example.invalid/switch/original/audio-2',
+          'https://example.invalid/switch/original/audio-2',
+        ]);
+        expect(fakePlayer.state.position, const Duration(minutes: 7));
+        expect(find.widgetWithText(FilledButton, t.common.retry), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+  });
+
   group('a downloaded copy of the playing item (issue #2466)', () {
     const localCopy = 'content://sdcard/switch.mkv';
 
@@ -408,6 +487,11 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
   /// The next start fails, as a refused track change does.
   bool failNextStart = false;
 
+  /// Runs once while the next start waits for the server.
+  void Function()? onStart;
+
+  String? get playSessionId => null;
+
   @override
   SourceTrackPickSink trackPickSink(String itemId) => _RecordingSink(itemId, picks);
 
@@ -428,6 +512,9 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
 
   @override
   Future<PlaybackInitializationResult> getPlaybackInitialization(PlaybackInitializationOptions options) async {
+    final hook = onStart;
+    onStart = null;
+    hook?.call();
     if (failNextStart) {
       failNextStart = false;
       throw PlaybackException('refused', reason: PlaybackFailureReason.noPlayableSource);
@@ -435,6 +522,7 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
     return PlaybackInitializationResult(
       availableVersions: const [],
       activeAudioStreamId: options.selectedAudioStreamId,
+      playSessionId: playSessionId,
       videoUrl:
           'https://example.invalid/${options.metadata.id}/${options.qualityPreset.name}'
           '/audio-${options.selectedAudioStreamId}',
@@ -449,6 +537,20 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A server whose stream lives only as long as its playback session (Silo).
+class _SessionClient extends _SwitchClient implements PlaybackSessionRestartGuard {
+  bool live = true;
+
+  @override
+  String? get playSessionId => 'sess';
+
+  @override
+  bool isPlaybackSessionLive(String playSessionId) => live;
+
+  @override
+  Future<void> confirmPlaybackSessionBeforeRestart(String playSessionId) async {}
 }
 
 class _RecordingSink implements SourceTrackPickSink {

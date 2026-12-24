@@ -17,6 +17,13 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
     final generation = _transitionGate.generation;
 
     final target = clampSeekPosition(currentPlayer, position);
+    // The open stream is being replaced: a seek on it would be undone when
+    // the new one opens where the change began (Silo Android #1582). It runs
+    // once that has settled.
+    if (_reloadSeek case final held? when held.attempt.isCurrent) {
+      if (isCurrent?.call() ?? true) held.target = target;
+      return;
+    }
     // Parked on a dead stream (#1520): a native seek would land inside the
     // drained cache — rebuild the stream at the target instead.
     if (_eofRecovery.parked && !widget.isLive && _transitionGate.transition == PlaybackTransition.idle) {

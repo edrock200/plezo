@@ -415,7 +415,8 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   (`GET /catalog/items/{id}/box-set[?library_id=]`, `{}` = none; only movies, only while its library
   has box sets): the films, then the box set card (Silo's "Explore all"). Never send `image_size` or
   other unknown query params to these routes (422 `unknown_parameter`). Silo collections and box sets
-  are read-only: Delete / Remove from collection / Add to collection are hidden for Silo items.
+  are read-only: Delete / Remove from collection are hidden for Silo items (adding to and removing from the
+  profile's own collections is the *Add to Collection* picker, 2.94.0).
   Library Collections tab: groups and `ungrouped` by `sort_order`, then flat-only rows; cards of a
   `kind: "user_collections"` group are personal collections, id `silo-user-collection:<lib>:<id>`, read with
   `source=user_collection` (curated ones `silo-collection:…`, `source=library_collection`; the server 404s a mix-up).
@@ -710,6 +711,15 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   #1431 regional languages in subtitle search and AI, #1466 new session after a mid-play 404, #1459 admin
   pause / message, #1409 cast or stream a downloaded title, #1530 downloaded mark on cards,
   #1413 scroll to the top when the current tab is tapped, #1485 audio output button in the audiobook player.
+
+- **2.94.0 (Silo Android 0747f0a28..42fbe2071):** *Add to Collection* (#1386): `SiloPersonalCollections` +
+  `SiloCollectionPickerDialog`. `GET /collections/capabilities` (`contains_item`) → `GET /collections?contains_item=<id>`
+  rows carry `contains`; an older server is asked through `GET /catalog/items/{id}/collections` (cards with `source:
+  "user"`). Only `collection_type: "manual"` rows whose `creator_profile_id` (else `profile_id`) is this profile are
+  editable. `POST /collections {name, collection_type}`, `PUT` (`{"position": 0}`) / `DELETE
+  /collections/{id}/items/{content_id}`. Silo, Tofa and IPTV have no playlists, so their menus have no *Add to…*.
+  Skips during an in-place reload are held (`_ReloadSeek`) and run after it (#1582). A refused source switch restarts
+  the old request when its session was already stopped (`PlaybackSessionRestartGuard.isPlaybackSessionLive`, #1576).
 
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;

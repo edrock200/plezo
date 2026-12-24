@@ -66,6 +66,9 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     if (widget.isLive && !isLiveSubtitleSwitch) return PlaybackSourceChangeOutcome.unavailable;
     final transitionLease = _transitionGate.tryAcquire(PlaybackTransition.switchingSource);
     if (transitionLease == null) return PlaybackSourceChangeOutcome.busy;
+    final playedSession = _playbackSession;
+    final playedRequest = _currentOpenRequest;
+    _PlaybackOpenRequest? restart;
     try {
       if (isLiveSubtitleSwitch) return await _switchLiveSubtitle(newSubtitleChoice);
       final outcome = await _performPlaybackSourceSwitch(
@@ -89,10 +92,29 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
           reopened: outcome == PlaybackSourceChangeOutcome.applied && newAudioStreamId != null,
         );
       }
+      if (outcome == PlaybackSourceChangeOutcome.failed && playedSession != null) {
+        restart = _requestAfterRefusedSwitch(playedSession, playedRequest);
+      }
       return outcome;
     } finally {
       _transitionGate.release(transitionLease);
+      if (restart != null) unawaited(_reopenAfterFailure(restart));
     }
+  }
+
+  /// The open to repeat when the server refused a version, quality or track
+  /// that was picked while [played] ran (Silo Android #1576). A server that
+  /// ties its stream to a playback session (Silo) has already stopped it for
+  /// the switch, so the old stream cannot just play on. Null when it can.
+  _PlaybackOpenRequest? _requestAfterRefusedSwitch(PlaybackSession played, _PlaybackOpenRequest? request) {
+    if (!mounted || _shuttingDown || !identical(_playbackSession, played) || _playbackFailureMessage != null) {
+      return null;
+    }
+    final guard = played.reportingClient;
+    final sessionId = _playbackPlaySessionId;
+    if (guard is! PlaybackSessionRestartGuard || sessionId == null || _isOfflinePlayback) return null;
+    if ((guard as PlaybackSessionRestartGuard).isPlaybackSessionLive(sessionId)) return null;
+    return request?.resumingAt(player?.state.position);
   }
 
   Future<PlaybackSourceChangeOutcome> _performPlaybackSourceSwitch({
@@ -434,6 +456,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       return MediaReloadOutcome.rejected;
     }
 
+    _ReloadSeek? heldSeek;
     try {
       final currentPlayer = existingPlayer;
       final attempt = _beginPlaybackAttempt(currentPlayer, isMediaReload: true);
@@ -457,6 +480,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       _hasFatalPlaybackError = false;
       _dismissPlaybackFailure();
       final isItemChange = previousMetadata.globalKey != metadata.globalKey;
+      if (!isItemChange) _reloadSeek = heldSeek = _ReloadSeek(attempt);
       // Another file of the same stacked item: its streams carry their own
       // ids, so selections cross by meaning, exactly like a source change.
       final previousPartTimeline = previousMediaInfo?.partTimeline;
@@ -925,6 +949,16 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       // rollback paths above have already cleared them, and this skips the rebuild when
       // neither flag is set.
       _clearEpisodeLoadingFlags();
+      // A skip made meanwhile lands on the new stream, or on the old one when
+      // the change failed. A newer playback takes its own.
+      if (heldSeek != null && identical(_reloadSeek, heldSeek)) {
+        _reloadSeek = null;
+        final target = heldSeek.target;
+        if (target != null && heldSeek.attempt.isCurrent && !_hasFatalPlaybackError) {
+          appLogger.d('Running the seek to ${target.inSeconds}s made during $reason');
+          unawaited(_performSeekPlayback(target));
+        }
+      }
     }
   }
 

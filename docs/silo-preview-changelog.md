@@ -4,6 +4,11 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: add titles to your collections:** the menu of a movie or series now has *Add to Collection*. It lists your own collections with a check mark on the ones that hold the title. Pick one to add or remove it, or make a new one. It works with touch and the remote. *(Collections made on the server, or shared by another profile, cannot be changed here.)*
+- **Silo, Tofa and IPTV: no more dead menu entry:** *Add to…* opened a playlist list that could never work, because these have no playlists. It is gone there.
+- **Skips during a change are kept:** if you skip while the player changes the quality, version or audio track, it now goes to the place you skipped to. Before, it jumped back to where the change began. *(every server type)*
+- **Silo: a version or quality the server refuses no longer breaks playback:** Plezilo starts the one you were watching again, at the same place. Before, it carried on with a stream the server had already closed, which could stop soon after.
+
 ## silo-preview-2.93.0
 
 Released 2026-12-24. Android and Windows.

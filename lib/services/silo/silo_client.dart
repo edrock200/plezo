@@ -78,6 +78,7 @@ import 'silo_series_track_choices.dart';
 import 'silo_requests.dart';
 import 'silo_memberships.dart';
 import 'silo_next_up_prompt.dart';
+import 'silo_personal_collections.dart';
 import 'silo_personal_lists.dart';
 import 'silo_episode_range.dart';
 import 'silo_sort_options.dart';
@@ -2720,6 +2721,12 @@ class SiloClient
   Future<void> setMembership(MediaItem item, SiloMembership kind, bool value) async {
     await _api.send(value ? 'PUT' : 'DELETE', '/api/v2/${kind.pathSegment}/${_seg(await _writeId(item))}');
   }
+
+  /// The profile's own collections, for the Add to Collection picker.
+  late final SiloPersonalCollections personalCollections = SiloPersonalCollections(
+    _api,
+    profileId: _connection.profileId,
+  );
 
   /// Watchlist and Favorites state for this connection, with the session's
   /// presses (see [SiloMembershipStore]).
