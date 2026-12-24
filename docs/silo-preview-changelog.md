@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.92.0
+
+Released 2026-12-24. Android and Windows.
+
 - **Android phones: subtitles no longer turn huge when the phone is upright:** with the phone held upright, text subtitles could be drawn several times too large while a video was loading, and all the time with subtitles anchored to the screen or the picture zoomed. They now keep their normal size, and wait until the picture is there. *(ExoPlayer player; the same fix as Silo's Android app; works with every server type)*
 
 ## silo-preview-2.91.0
