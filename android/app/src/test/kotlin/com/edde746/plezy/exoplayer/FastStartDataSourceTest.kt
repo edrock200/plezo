@@ -54,7 +54,11 @@ class FastStartDataSourceTest {
         val suffix = dataSpec.httpRequestHeaders["Range"]?.removePrefix("bytes=-")?.toInt()
         val from = if (suffix != null) (if (knowsSuffixes) data.size - suffix else 0) else dataSpec.position.toInt()
         end = if (dataSpec.length == C.LENGTH_UNSET.toLong()) data.size else from + dataSpec.length.toInt()
-        name = if (suffix != null) "last $suffix" else if (end == data.size) "$from-" else "$from-$end"
+        name = when {
+          suffix != null -> "last $suffix"
+          end == data.size -> "$from-"
+          else -> "$from-$end"
+        }
         requests += name
         if (from > 0) hold?.await(5, TimeUnit.SECONDS)
         if (from > 0 && failFrom?.let { from >= it } == true) {

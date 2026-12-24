@@ -36,6 +36,27 @@ internal object SubtitleViewLayout {
     }
   }
 
+  /**
+   * What the text size, a fraction of the text view's height, is multiplied by.
+   *
+   * A view as tall as an upright phone's screen would draw text several times too
+   * large, so the size never passes what the fitted picture, or a 16:9 one across
+   * the container's width, gives (Silo Android #1561). 1 in landscape.
+   */
+  fun textScale(
+    text: SubtitleViewDimensions,
+    containerWidth: Int,
+    containerHeight: Int,
+    videoWidth: Int,
+    videoHeight: Int,
+    pixelRatio: Float
+  ): Float {
+    val videoAspect = videoAspect(videoWidth, videoHeight, pixelRatio) ?: return 1f
+    if (containerWidth <= 0 || containerHeight <= 0 || text.height <= 0) return 1f
+    val picture = letterbox(containerWidth, containerHeight, videoAspect).second
+    return (maxOf(picture, containerWidth * 9f / 16f) / text.height).coerceAtMost(1f)
+  }
+
   fun bitmapDimensions(
     containerWidth: Int,
     containerHeight: Int,

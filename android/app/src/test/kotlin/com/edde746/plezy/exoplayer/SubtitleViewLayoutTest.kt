@@ -6,6 +6,30 @@ import org.junit.Test
 
 class SubtitleViewLayoutTest {
 
+  private fun textScale(container: SubtitleViewDimensions, text: SubtitleViewDimensions, videoWidth: Int, videoHeight: Int) = SubtitleViewLayout.textScale(text, container.width, container.height, videoWidth, videoHeight, pixelRatio = 1f)
+
+  @Test
+  fun uprightPhoneTextIsSizedByAPictureNotByTheScreen() {
+    val phone = SubtitleViewDimensions(1080, 2400)
+    // Anchored to the screen, or zoomed: 607.5 px of picture in a 2400 px view.
+    assertEquals(607.5f / 2400f, textScale(phone, phone, 1920, 1080), 1e-4f)
+    assertEquals(607.5f / 2400f, textScale(phone, phone, 3840, 1604), 1e-4f)
+    // An upright video fills it: nothing to correct.
+    assertEquals(1920f / 2400f, textScale(phone, phone, 1080, 1920), 1e-4f)
+    // The fitted view already has the picture's height.
+    assertEquals(1f, textScale(phone, SubtitleViewDimensions(1080, 608), 1920, 1080), 1e-3f)
+  }
+
+  @Test
+  fun landscapeTextKeepsItsSize() {
+    val tv = SubtitleViewDimensions(1920, 1080)
+    val phone = SubtitleViewDimensions(2400, 1080)
+    assertEquals(1f, textScale(tv, tv, 3840, 1604), 0f)
+    assertEquals(1f, textScale(tv, SubtitleViewDimensions(1440, 1080), 640, 480), 0f)
+    assertEquals(1f, textScale(phone, phone, 1920, 1080), 0f)
+    assertEquals(1f, textScale(tv, SubtitleViewDimensions(960, 540), 1920, 1080), 0f)
+  }
+
   @Test
   fun letterboxUsesVisibleVideoRectForTextAndBitmapSubtitles() {
     val text = textDimensions(resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT)

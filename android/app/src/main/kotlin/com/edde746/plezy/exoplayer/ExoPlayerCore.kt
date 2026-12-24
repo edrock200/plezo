@@ -215,6 +215,9 @@ class ExoPlayerCore(private val activity: Activity) :
   @Volatile private var assVideoLatencyFrames = 0
   private var subtitlePositionPercent: Int = 100
   private var subtitleFontSize: Float = 55f
+
+  /** See [SubtitleViewLayout.textScale]. */
+  private var subtitleTextScale: Float = 1f
   private var subtitleAnchorToScreen: Boolean = false
   private var lastSubtitleCues: List<Cue> = emptyList()
 
@@ -1124,9 +1127,24 @@ class ExoPlayerCore(private val activity: Activity) :
     val textCues = cues.filter { it.bitmap == null }
     val bitmapCues = cues.filter { it.bitmap != null }
     updateBitmapSubtitlePlaneAspect(bitmapCues)
-    val outgoing = SubtitleCueLayout.layout(textCues, subtitlePositionPercent, subtitleFontSize)
-    subtitleView?.setCues(outgoing)
-    bitmapSubtitleView?.setCues(bitmapCues)
+    // Until the video has a size the views fill the screen: a line would sit
+    // alone on the loading screen, far too large on an upright phone.
+    val hidden = awaitsVideoSize()
+    val outgoing = SubtitleCueLayout.layout(textCues, subtitlePositionPercent, subtitleFontSize * subtitleTextScale)
+    subtitleView?.setCues(if (hidden) emptyList() else outgoing)
+    bitmapSubtitleView?.setCues(if (hidden) emptyList() else bitmapCues)
+  }
+
+  private fun awaitsVideoSize(): Boolean {
+    val player = exoPlayer ?: return false
+    val size = player.videoSize
+    return (size.width <= 0 || size.height <= 0) && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+  }
+
+  private fun applySubtitleTextSize() {
+    // MPV sub-font-size is scaled pixels at 720p height; media3 takes a
+    // fraction (0.0-1.0) of the view's height.
+    subtitleView?.setFractionalTextSize(subtitleFontSize / 720f * subtitleTextScale)
   }
 
   private fun updateBitmapSubtitlePlaneAspect(bitmapCues: List<Cue>) {
@@ -1765,6 +1783,8 @@ class ExoPlayerCore(private val activity: Activity) :
     Log.d(TAG, "Video size changed: ${videoSize.width}x${videoSize.height}, ratio: ${videoSize.pixelWidthHeightRatio}")
     lastVideoSize = videoSize
     updateSurfaceViewSize(videoSize.width, videoSize.height, videoSize.pixelWidthHeightRatio)
+    // Cues that arrived before the size were held back.
+    if (lastSubtitleCues.isNotEmpty()) renderSubtitleCues(lastSubtitleCues)
   }
 
   private fun updateSurfaceViewSize(videoWidth: Int, videoHeight: Int, pixelRatio: Float) {
@@ -1812,6 +1832,19 @@ class ExoPlayerCore(private val activity: Activity) :
       val textView = subtitleView
       if (textView != null && textDimensions != null) {
         applySubtitleViewSize(textView, textDimensions)
+        val scale = SubtitleViewLayout.textScale(
+          textDimensions,
+          containerWidth,
+          containerHeight,
+          videoWidth,
+          videoHeight,
+          pixelRatio
+        )
+        if (scale != subtitleTextScale) {
+          subtitleTextScale = scale
+          applySubtitleTextSize()
+          if (lastSubtitleCues.isNotEmpty()) renderSubtitleCues(lastSubtitleCues)
+        }
       }
       val bitmapView = bitmapSubtitleView
       if (bitmapView != null && bitmapDimensions != null) {
@@ -4056,16 +4089,13 @@ class ExoPlayerCore(private val activity: Activity) :
         typeface
       )
       subtitleView?.setStyle(style)
-      // Font size: MPV sub-font-size is scaled pixels at 720p height
-      // Convert to fractional size (0.0-1.0 relative to view height)
-      val fraction = fontSize / 720f
-      subtitleView?.setFractionalTextSize(fraction)
+      subtitleFontSize = fontSize
+      applySubtitleTextSize()
 
       // Subtitle position: VTT default cues arrive with explicit line numbers,
       // so app positioning is applied at cue level below.
       val clampedPosition = subtitlePosition.coerceIn(0, 100)
       subtitlePositionPercent = clampedPosition
-      subtitleFontSize = fontSize
 
       // Anchor-to-screen (#1730): resize the text SubtitleView to the full
       // container so default-placed cues land in the letterbox bars.
