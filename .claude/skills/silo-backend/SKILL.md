@@ -708,7 +708,8 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   false)` and is flushed before the book's page reads (#1360). `CardPlayKey` plays a focused movie / episode card on
   the Play key's release (#1442). Open follow-ups: #1449 collection group headings, #1520 fuller playback stats,
   #1431 regional languages in subtitle search and AI, #1466 new session after a mid-play 404, #1459 admin
-  pause / message, #1409 cast or stream a downloaded title, #1530 downloaded mark on cards.
+  pause / message, #1409 cast or stream a downloaded title, #1530 downloaded mark on cards,
+  #1413 scroll to the top when the current tab is tapped, #1485 audio output button in the audiobook player.
 
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;

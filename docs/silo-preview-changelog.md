@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.93.0
+
+Released 2026-12-24. Android and Windows.
+
 - **Silo: the right subtitles at the start:** with subtitle tracks inside the video file, Plezilo could count them differently from the server. *Auto* or a remembered choice could then start another language, or be saved under the wrong track. Both now count the same way.
 - **Silo: subtitle choices closer to what you asked for:**
   - A regional language such as Brazilian Portuguese is picked before European Portuguese when both are there.
