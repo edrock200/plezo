@@ -26,6 +26,7 @@ import '../providers/watch_state_store.dart';
 import '../services/download_storage_service.dart';
 import '../services/settings_service.dart';
 import '../services/silo/silo_collection_cards.dart';
+import '../services/silo/silo_series_years.dart';
 import 'catalog_context_menu.dart';
 import 'settings_builder.dart';
 import 'silo_card_overlays.dart';
@@ -114,7 +115,7 @@ String _buildMediaMetadataLine(MediaItem item, {CatalogItem? catalogItem, bool c
 
   if (compact) {
     if (ratingPart() case final rating?) parts.add(rating);
-    if (item.year case final year?) parts.add('$year');
+    if (cardYearsLabel(item) case final years?) parts.add(years);
     if (item.durationMs case final durationMs?) parts.add(formatDurationTextual(durationMs));
     return parts.join(' • ');
   }
@@ -123,7 +124,7 @@ String _buildMediaMetadataLine(MediaItem item, {CatalogItem? catalogItem, bool c
     final formatted = formatContentRating(contentRating);
     if (formatted.isNotEmpty) parts.add(formatted);
   }
-  if (item.year case final year?) parts.add('$year');
+  if (cardYearsLabel(item) case final years?) parts.add(years);
   if (item.editionTitle case final editionTitle?) parts.add(editionTitle);
   if (item.durationMs case final durationMs?) parts.add(formatDurationTextual(durationMs));
   if (ratingPart() case final rating?) parts.add(rating);
@@ -1434,9 +1435,9 @@ class _MediaCardHelpers {
 
     if (mi.displaySubtitle != null) return mi.displaySubtitle;
     if (mi.parentTitle != null) return mi.parentTitle;
-    if (mi.year case final year?) {
+    if (cardYearsLabel(mi) case final years?) {
       final edition = mi.editionTitle;
-      return edition != null ? '$year · $edition' : '$year';
+      return edition != null ? '$years · $edition' : years;
     }
     return null;
   }

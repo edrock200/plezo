@@ -3111,6 +3111,8 @@
     "finished": "You've reached the end of this book.",
     "skipBack": "Back ${n} seconds",
     "skipForward": "Forward ${n} seconds",
+    "sleepEndOfChapter": "End of chapter",
+    "sleepEndOfPart": "End of part",
     "previousChapter": "Previous chapter",
     "nextChapter": "Next chapter",
     "playPause": "Play or pause",

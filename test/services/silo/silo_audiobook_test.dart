@@ -710,6 +710,65 @@ void main() {
       });
     });
 
+    test('the sleep timer pauses after its minutes', () {
+      fakeAsync((async) {
+        final p = player();
+        p.start();
+        async.flushMicrotasks();
+        p.sleepAfter(15);
+        async.elapse(const Duration(minutes: 14));
+        expect((p.sleepMinutesLeft, p.isPlaying), (1, true));
+        async.elapse(const Duration(minutes: 1));
+        expect((p.sleepMinutesLeft, p.isPlaying), (null, false));
+        p.sleepAfter(15);
+        p.play();
+        async.flushMicrotasks();
+        p.cancelSleep();
+        async.elapse(const Duration(minutes: 20));
+        expect(p.isPlaying, isTrue);
+        p.sleepAfter(15);
+        p.dispose();
+        async.flushMicrotasks();
+        expect(async.periodicTimerCount, 0);
+      });
+    });
+
+    test('End of chapter pauses where the next chapter starts, not after a jump (Silo Android #1488)', () {
+      fakeAsync((async) {
+        final p = player();
+        p.start();
+        async.flushMicrotasks();
+        final second = p.timeline.chapters[1].startSeconds;
+        Duration at(double seconds) => Duration(milliseconds: (seconds * 1000).round());
+
+        p.sleepAtChapterEnd();
+        p.seekTo(second + 10);
+        async.flushMicrotasks();
+        // A position from before the jump, then the new one.
+        engine.positionTo(at(5));
+        engine.positionTo(at(second + 10));
+        expect((p.isPlaying, p.sleepsAtChapterEnd), (true, true));
+
+        p.seekTo(second - 1);
+        async.flushMicrotasks();
+        engine.positionTo(at(second - 0.2));
+        expect(p.isPlaying, isTrue);
+        engine.positionTo(at(second + 0.3));
+        async.flushMicrotasks();
+        expect((p.isPlaying, p.sleepsAtChapterEnd), (false, false));
+
+        // The end of a part ends its last chapter: the next part opens paused.
+        p.play();
+        p.sleepAtChapterEnd();
+        engine.complete();
+        async.flushMicrotasks();
+        expect(engine.opened.last.$3, isFalse);
+        expect((p.isPlaying, p.sleepsAtChapterEnd), (false, false));
+        p.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
     test('the end of a part opens the next one; the end of the book finishes it', () {
       fakeAsync((async) {
         final p = player(position: 250);

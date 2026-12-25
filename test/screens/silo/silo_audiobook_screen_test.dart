@@ -201,6 +201,18 @@ void main() {
     await tester.pump();
     expect(player.isPlaying, isTrue);
 
+    await tester.tap(find.text(t.music.sleepTimer));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.siloAudio.sleepEndOfChapter));
+    await tester.pumpAndSettle();
+    expect(player.sleepsAtChapterEnd, isTrue);
+    expect(find.text(t.siloAudio.sleepEndOfChapter), findsOneWidget);
+    await tester.tap(find.text(t.siloAudio.sleepEndOfChapter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.common.off));
+    await tester.pumpAndSettle();
+    expect(find.text(t.music.sleepTimer), findsOneWidget);
+
     backend.nextProgress = const SiloAudiobookProgressAnswer(410, {'code': 'playback_session_ended'});
     await player.reportProgress();
     await tester.pump();

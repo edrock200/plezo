@@ -641,6 +641,9 @@ abstract class _FocusableTextInputBase extends StatelessWidget {
   final TvTextInputController? tvTextInputController;
   final bool obscureText;
   final bool autocorrect;
+
+  /// What a password manager may fill in or save here ([AutofillHints]).
+  final Iterable<String>? autofillHints;
   final bool enableSuggestions;
   final bool? enableInteractiveSelection;
   final int? maxLength;
@@ -675,6 +678,7 @@ abstract class _FocusableTextInputBase extends StatelessWidget {
     this.tvTextInputController,
     this.obscureText = false,
     this.autocorrect = true,
+    this.autofillHints,
     this.enableSuggestions = true,
     this.enableInteractiveSelection,
     this.maxLength,
@@ -1602,6 +1606,7 @@ class FocusableTextField extends _FocusableTextInputBase {
     super.tvTextInputController,
     super.obscureText,
     super.autocorrect,
+    super.autofillHints,
     super.enableSuggestions,
     super.enableInteractiveSelection,
     super.maxLength,
@@ -1648,6 +1653,8 @@ class FocusableTextField extends _FocusableTextInputBase {
         onEditingComplete: onEditingComplete,
         autofocus: autofocus,
         autocorrect: autocorrect,
+        // Flutter's own default; null would turn autofill off.
+        autofillHints: autofillHints ?? const [],
         enableSuggestions: enableSuggestions,
         obscureText: obscureText,
         maxLength: maxLength,
@@ -1694,6 +1701,7 @@ class FocusableTextFormField extends _FocusableTextInputBase {
     super.tvTextInputController,
     super.obscureText,
     super.autocorrect,
+    super.autofillHints,
     super.enableSuggestions,
     super.enableInteractiveSelection,
     super.maxLength,
@@ -1741,6 +1749,7 @@ class FocusableTextFormField extends _FocusableTextInputBase {
         onSaved: onSaved,
         autofocus: autofocus,
         autocorrect: autocorrect,
+        autofillHints: autofillHints,
         enableSuggestions: enableSuggestions,
         obscureText: obscureText,
         maxLength: maxLength,

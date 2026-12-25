@@ -721,6 +721,17 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   Skips during an in-place reload are held (`_ReloadSeek`) and run after it (#1582). A refused source switch restarts
   the old request when its session was already stopped (`PlaybackSessionRestartGuard.isPlaybackSessionLive`, #1576).
 
+- **2.95.0 (Silo Android 42fbe2071..0fe308ec5):** audiobook sleep timer (`SiloAudiobookPlayer.sleepAfter` /
+  `sleepAtChapterEnd`, #1488; the end of a part opens the next one paused). `SiloAuthService.secureAddressFor`: an
+  `http://` address whose identity read ends at `https://` on the same host and path is probed again there and saved
+  (#1376: the sign-in POST does not follow redirects). `cardYearsLabel` (`show_status` returning / ended / cancelled
+  + `last_air_date`, #1441; words from the catalog keys `shell.card.*`). Row `title_key` may be
+  `home.recipe.<preset>.name` (#1584). Calendar reads the week again in `didPopNext` (#1428). A PiP window closed on
+  Android pauses (`pipWindowWasClosed`, #1546). Refresh the catalogs from a silo-android checkout that is at
+  `origin/HEAD` (`git checkout --detach origin/HEAD`), not only fetched.
+  Not built: `font_bundle_url` on ASS sidecars (#1434; `{items: [{name, data: base64}]}`, would need mpv's
+  `sub-fonts-dir` set before the script loads, and a device to check).
+
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;
 refused refresh resent on every call; missing `sequenced_progress_v1` check; IMDb score scale;

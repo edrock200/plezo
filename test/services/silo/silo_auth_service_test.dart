@@ -224,6 +224,20 @@ void main() {
     );
   });
 
+  test('an http address that redirects to https on the same host is saved as https (Silo Android #1376)', () {
+    String? secure(String typed, String answered) => SiloAuthService.secureAddressFor(typed, Uri.parse(answered));
+    const id = '/api/v2/system/identity';
+    expect(secure('http://silo.example.com', 'https://silo.example.com$id'), 'https://silo.example.com');
+    expect(
+      secure('http://silo.example.com:80/tv', 'https://silo.example.com:8443/tv$id'),
+      'https://silo.example.com:8443/tv',
+    );
+    expect(secure('http://silo.example.com', 'http://silo.example.com$id'), isNull);
+    expect(secure('http://silo.example.com', 'https://other.example.com$id'), isNull);
+    expect(secure('http://silo.example.com', 'https://silo.example.com/login'), isNull);
+    expect(secure('https://silo.example.com', 'https://silo.example.com$id'), isNull);
+  });
+
   test('logout posts to /auth/logout with the session token', () async {
     await server.service().logout(siloTestServer, const SiloTokens(accessToken: 'acc', refreshToken: 'ref'));
     final logout = server.requests.singleWhere((r) => r.url.path == '/api/v2/auth/logout');

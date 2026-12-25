@@ -420,6 +420,25 @@ class SiloAuthService {
     return errors.firstOrNull;
   }
 
+  static const _identityPath = '/api/v2/system/identity';
+
+  /// The HTTPS address a proxy sends plain-HTTP [baseUrl] to, by where its
+  /// identity read ended up ([answered]), or null to keep the typed one. Reads
+  /// follow the redirect, but the sign-in POST stops at it, so the HTTPS
+  /// address is the one to save (Silo Android #1376). Only the same host and
+  /// path count.
+  @visibleForTesting
+  static String? secureAddressFor(String baseUrl, Uri? answered) {
+    final typed = Uri.tryParse(baseUrl);
+    if (typed == null || answered == null || typed.scheme != 'http' || answered.scheme != 'https') return null;
+    if (answered.host.toLowerCase() != typed.host.toLowerCase()) return null;
+    final base = typed.path.replaceFirst(RegExp(r'/+$'), '');
+    if (answered.path != '$base$_identityPath') return null;
+    return _normalize(
+      Uri(scheme: 'https', host: answered.host, port: answered.hasPort ? answered.port : null, path: base).toString(),
+    );
+  }
+
   Future<SiloServerInfo> _probeOne(String baseUrl) async {
     final api = await _api(baseUrl);
     try {
@@ -441,9 +460,19 @@ class SiloAuthService {
           apiMajor: data['api_major'],
         );
       }
-      final identity = await api.getJson('/api/v2/system/identity', profile: false, timeout: probeTimeout);
-      final serverId = identity['server_id']?.toString() ?? '';
+      final identityAnswer = await api.request('GET', _identityPath, profile: false, timeout: probeTimeout);
+      throwIfHttpError(identityAnswer);
+      final identity = identityAnswer.data;
+      final serverId = identity is Map ? identity['server_id']?.toString() ?? '' : '';
       if (serverId.isEmpty) throw const SiloSignInException(SiloSignInFailure.notSiloServer);
+      if (secureAddressFor(baseUrl, identityAnswer.effectiveUri) case final secure?) {
+        try {
+          final info = await _probeOne(secure);
+          if (info.serverId == serverId) return info;
+        } catch (e) {
+          appLogger.d('Silo: the https address did not answer; keeping the typed one', error: e.runtimeType);
+        }
+      }
       // Independent, decorative or optional reads: in parallel, each bounded
       // like the probe itself so a stalled route cannot hang "Find server".
       final (name, (deviceLogin, sessionBinding), passwordLogin) = await (

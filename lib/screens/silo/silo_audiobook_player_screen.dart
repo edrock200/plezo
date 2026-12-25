@@ -40,6 +40,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
   final _nextChapter = FocusNode(debugLabel: 'ab_next_chapter');
   final _speed = FocusNode(debugLabel: 'ab_speed');
   final _chapters = FocusNode(debugLabel: 'ab_chapters');
+  final _sleep = FocusNode(debugLabel: 'ab_sleep');
   final _retry = FocusNode(debugLabel: 'ab_retry');
 
   /// A drag on the progress bar, in book seconds, until it is released.
@@ -56,7 +57,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
   void dispose() {
     _player.removeListener(_onChanged);
     _player.dispose();
-    for (final node in [_prevChapter, _back, _playPause, _forward, _nextChapter, _speed, _chapters, _retry]) {
+    for (final node in [_prevChapter, _back, _playPause, _forward, _nextChapter, _speed, _chapters, _sleep, _retry]) {
       node.dispose();
     }
     super.dispose();
@@ -101,6 +102,63 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showSleepTimer() async {
+    final left = _player.sleepMinutesLeft;
+    final chapterEnd = _player.sleepsAtChapterEnd;
+    final hasChapters = _player.timeline.chapters.isNotEmpty;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        Widget row(String label, VoidCallback pick, {bool selected = false}) {
+          void select() {
+            Navigator.of(sheetContext).pop();
+            pick();
+          }
+
+          return FocusableWrapper(
+            autofocus: selected,
+            onSelect: select,
+            borderRadius: 8,
+            child: ListTile(
+              selected: selected,
+              onTap: select,
+              title: Text(label),
+              trailing: selected ? const AppIcon(Symbols.check_rounded, fill: 1) : null,
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // A running timer is ended with Off, so that row has the focus.
+                row(t.common.off, _player.cancelSleep, selected: left == null && !chapterEnd),
+                for (final minutes in SiloAudiobookPlayer.sleepMinutes)
+                  row(t.music.sleepTimerMinutes(n: minutes), () => _player.sleepAfter(minutes)),
+                row(
+                  hasChapters ? t.siloAudio.sleepEndOfChapter : t.siloAudio.sleepEndOfPart,
+                  _player.sleepAtChapterEnd,
+                  selected: chapterEnd,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String get _sleepLabel {
+    if (_player.sleepsAtChapterEnd) {
+      return _player.timeline.chapters.isEmpty ? t.siloAudio.sleepEndOfPart : t.siloAudio.sleepEndOfChapter;
+    }
+    final left = _player.sleepMinutesLeft;
+    return left == null ? t.music.sleepTimer : t.music.sleepTimerMinutes(n: left);
   }
 
   Widget _transportButton({
@@ -296,18 +354,30 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     children: [
                       FocusableButton(
                         focusNode: _speed,
                         onPressed: _cycleSpeed,
                         onNavigateUp: _playPause.requestFocus,
-                        onNavigateRight: hasList ? _chapters.requestFocus : null,
+                        onNavigateRight: _sleep.requestFocus,
                         child: TextButton.icon(
                           onPressed: _cycleSpeed,
                           icon: const AppIcon(Symbols.speed_rounded, fill: 1),
                           label: Text('${t.siloAudio.speed} ${formatPlaybackRate(_player.speed)}'),
+                        ),
+                      ),
+                      FocusableButton(
+                        focusNode: _sleep,
+                        onPressed: () => unawaited(_showSleepTimer()),
+                        onNavigateUp: _playPause.requestFocus,
+                        onNavigateLeft: _speed.requestFocus,
+                        onNavigateRight: hasList ? _chapters.requestFocus : null,
+                        child: TextButton.icon(
+                          onPressed: () => unawaited(_showSleepTimer()),
+                          icon: const AppIcon(Symbols.bedtime_rounded, fill: 1),
+                          label: Text(_sleepLabel),
                         ),
                       ),
                       if (hasList)
@@ -315,7 +385,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
                           focusNode: _chapters,
                           onPressed: () => unawaited(_showChapters()),
                           onNavigateUp: _playPause.requestFocus,
-                          onNavigateLeft: _speed.requestFocus,
+                          onNavigateLeft: _sleep.requestFocus,
                           child: TextButton.icon(
                             onPressed: () => unawaited(_showChapters()),
                             icon: const AppIcon(Symbols.list_rounded, fill: 1),

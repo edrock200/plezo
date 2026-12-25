@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -627,7 +628,10 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
         return siloSignInErrorMessage(e);
       },
     );
-    if (signIn != null && mounted) await _onSignedIn(signIn);
+    if (signIn == null || !mounted) return;
+    // Only a password the server took is offered to the password manager.
+    TextInput.finishAutofillContext();
+    await _onSignedIn(signIn);
   }
 
   Future<void> _startDeviceLogin({SiloDeviceLoginBinding? binding}) async {
@@ -1255,18 +1259,23 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
             sliver: SliverToBoxAdapter(
               child: Form(
                 key: _formKey,
-                child: Column(
-                  crossAxisAlignment: .stretch,
-                  children: switch (_step) {
-                    _Step.profile => _buildProfileStep(theme),
-                    _Step.pairedSummary => _buildPairedSummary(theme),
-                    _Step.editConfirm => _buildEditConfirm(theme),
-                    _Step.passwordOnTv => _buildPasswordOnTvStep(theme),
-                    _Step.passwordChange when _passwordChange != null => [
-                      SiloPasswordChangePanel(controller: _passwordChange!, onSignOut: _signOutTemporaryPassword),
-                    ],
-                    _ => _buildFormStep(theme),
-                  },
+                // Leaving the page offers nothing to save: only an accepted
+                // sign-in does (Silo Android #1369).
+                child: AutofillGroup(
+                  onDisposeAction: AutofillContextAction.cancel,
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    children: switch (_step) {
+                      _Step.profile => _buildProfileStep(theme),
+                      _Step.pairedSummary => _buildPairedSummary(theme),
+                      _Step.editConfirm => _buildEditConfirm(theme),
+                      _Step.passwordOnTv => _buildPasswordOnTvStep(theme),
+                      _Step.passwordChange when _passwordChange != null => [
+                        SiloPasswordChangePanel(controller: _passwordChange!, onSignOut: _signOutTemporaryPassword),
+                      ],
+                      _ => _buildFormStep(theme),
+                    },
+                  ),
                 ),
               ),
             ),
@@ -1339,6 +1348,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
           FocusableTextFormField(
             controller: _usernameController,
             focusNode: _usernameFocus,
+            autofillHints: const [AutofillHints.username],
             autocorrect: false,
             enableSuggestions: false,
             enabled: !busy,
@@ -1356,6 +1366,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
           FocusableTextFormField(
             controller: _passwordController,
             focusNode: _passwordFocus,
+            autofillHints: const [AutofillHints.password],
             obscureText: true,
             enabled: !busy,
             textInputAction: TextInputAction.done,

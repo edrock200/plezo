@@ -4,6 +4,14 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo audiobooks: sleep timer:** the audiobook player has a *Sleep timer*. Playback pauses after 15, 30, 45 or 60 minutes, or when the chapter ends.
+- **Closing the picture-in-picture window stops the video:** on Android, closing the small window could leave the sound playing with no picture. It now pauses. *(every server type)*
+- **Silo: signing in at an `http://` address that forwards to `https://` works:** Plezilo now saves the secure address. Before, the server was found but signing in failed. *(If this happened to you, add the server again.)*
+- **Silo: series cards show the years a series ran,** such as "2019 – 2023", or "2021 – Present" while it is still running.
+- **Silo: Calendar is up to date when you come back to it,** for example after watching an episode. Your place in the list is kept.
+- **Silo: more Home rows are shown in your language:** rows your server names after one of Silo's ready-made rows, such as "Oscar Winners", are translated too.
+- **Silo: password managers can fill in your sign-in,** and offer to save it once the server has accepted it.
+
 ## silo-preview-2.94.0
 
 Released 2026-12-24. Android and Windows.

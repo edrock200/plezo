@@ -1,5 +1,11 @@
 part of '../../video_player_screen.dart';
 
+/// Whether a picture-in-picture window that just went away was closed rather
+/// than expanded, by the app's [lifecycle] at that moment.
+@visibleForTesting
+bool pipWindowWasClosed(AppLifecycleState? lifecycle) =>
+    lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused;
+
 extension _VideoPlayerPipMethods on VideoPlayerScreenState {
   void _attachPipStateListener() {
     _releasePipStateListener ??= bindListenable(PipService().isPipActive, _onPipStateChanged);
@@ -196,6 +202,12 @@ extension _VideoPlayerPipMethods on VideoPlayerScreenState {
     final isInPip = PipService().isPipActive.value;
     _setAndroidAutoPipTransitionInFlight(false, reason: 'pip_state_changed');
     _recordLifecycleState('pip_state_changed', action: isInPip ? 'entered' : 'exited');
+    // Closing Android's window stops the activity first; that was let through
+    // as a player still shown in PiP. Expanding resumes it instead. Without
+    // this the sound plays on with no picture (Silo Android #1546).
+    if (!isInPip && Platform.isAndroid && pipWindowWasClosed(WidgetsBinding.instance.lifecycleState)) {
+      _enqueueLifecycleTransition('pip_window_closed', _handleAppHidden);
+    }
 
     if (!_pipInitialized || _videoFilterManager == null) return;
 

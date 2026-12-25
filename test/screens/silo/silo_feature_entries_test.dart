@@ -102,8 +102,12 @@ class _FakeSilo {
     httpClient: MockClient((request) async => _answer(request)),
   );
 
+  /// Stands in for the calendar answer.
+  http.Response Function()? calendar;
+
   http.Response _answer(http.Request request) {
     final path = Uri.decodeComponent(request.url.path);
+    if (path == '/api/v2/calendar' && calendar != null) return calendar!();
     paths.add('${request.method} $path');
     if (request.method == 'POST') posts.add(path);
     if (refuseRequestsOff && request.method == 'POST') {
@@ -396,6 +400,56 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(silo.paths.where((p) => p.contains('/calendar')), hasLength(2));
+  });
+
+  testWidgets('Calendar reads the shown week again in place, keeping it when that fails (Silo Android #1428)', (
+    tester,
+  ) async {
+    http.Response week(List<String> titles) => _json({
+      'events': [
+        {
+          'date': '2026-11-04',
+          'items': [
+            for (final title in titles)
+              {
+                'content_id': 'movie:$title',
+                'type': 'movie',
+                'title': title,
+                'air_date': '2026-11-04',
+                'local_air_date': '2026-11-04',
+              },
+          ],
+        },
+      ],
+    });
+    final silo = _FakeSilo()..calendar = () => week(['Severance', 'Andor']);
+    final client = silo.client('srv-1');
+    final servers = testMultiServer(clients: [client]).provider;
+    await tester.pumpWidget(_app(servers, SiloCalendarScreen(client: client, now: DateTime(2026, 11, 4, 10))));
+    Future<void> settle() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    await settle();
+    Focus.of(tester.element(find.text('Andor'))).requestFocus();
+    await tester.pump();
+    final state = tester.state(find.byType(SiloCalendarScreen)) as dynamic;
+
+    // Another title comes first and the focused one is gone.
+    silo.calendar = () => week(['Foundation', 'Severance']);
+    state.refreshShown();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'the refresh is quiet');
+    await settle();
+    expect(find.text('Andor'), findsNothing);
+    expect(find.text('Foundation'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SiloCalendarFirstEvent');
+
+    silo.calendar = () => http.Response('oops', 500);
+    state.refreshShown();
+    await settle();
+    expect(find.text('Foundation'), findsOneWidget);
   });
 
   testWidgets('Calendar opens on the view last chosen (Silo Android #1416)', (tester) async {

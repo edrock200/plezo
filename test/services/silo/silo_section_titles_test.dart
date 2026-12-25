@@ -31,6 +31,14 @@ void main() {
       ),
     );
 
+    test('a row named after a gallery preset takes the preset\'s name (Silo Android #1584)', () {
+      SiloCatalogStrings.debugSetTables(english: {'home.recipe.awOscar.name': 'Oscar Winners', 'home.other': 'No'});
+      String of(String key) => SiloSectionTitles.localize(titleKey: key, fallback: 'typed');
+      expect(of('home.recipe.awOscar.name'), 'Oscar Winners');
+      expect(of('home.recipe.awOscar.description'), 'typed');
+      expect(of('home.other'), 'typed');
+    });
+
     test('a key in the current language wins, with named arguments filled', () {
       expect(SiloSectionTitles.localize(titleKey: 'home.section.forYou', fallback: 'x'), 'Für dich');
       expect(

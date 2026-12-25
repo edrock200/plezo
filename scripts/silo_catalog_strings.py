@@ -42,6 +42,9 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "silo_i18n")
 PREFIX = "home.section."
+# A row named after a preset of Silo's "Add row" gallery carries the preset's
+# name key instead (Silo Android #1584); only the names are row titles.
+PRESET_NAME = re.compile(r"home\.recipe\.\w+\.name")
 
 # Plezilo locale (lib/i18n file name) -> silo-roku catalog folder, where the
 # names differ. Every other locale uses the folder of the same name if present.
@@ -53,6 +56,8 @@ FOLDERS = {"en": "en_US", "pt": "pt_BR"}
 ANDROID_KEYS = {
     "collections_posterCard_byOwner": ("collections.posterCard.byOwner", ("owner",)),
     "detail_alsoIn": ("detail.alsoIn", ()),
+    "shell_card_yearRange": ("shell.card.yearRange", ("from", "to")),
+    "shell_card_yearsToPresent": ("shell.card.yearsToPresent", ("from",)),
     "player_notice_pausedTimeout": ("player.notice.pausedTimeout", ()),
 }
 
@@ -145,7 +150,7 @@ def _android_nodes(path: str) -> list[tuple[str, str, str]]:
     return out
 
 
-_SHARED_KEY = re.compile(r"shared (?:title )?key `(home\.section\.[^`]+)`")
+_SHARED_KEY = re.compile(r"shared (?:title )?key `(home\.(?:section|recipe)\.[^`]+)`")
 _COMMENT_PLACEHOLDER = re.compile(r"\{(\w+)\}:")
 
 
@@ -155,10 +160,12 @@ def android_specs(english_path: str) -> dict[str, tuple[str, tuple[str, ...]]]:
     string's comment (`shared title key `home.section.x``, `{title}: ...`)."""
     specs = dict(ANDROID_KEYS)
     for name, text, comment in _android_nodes(english_path):
-        if not name.startswith("home_section_"):
+        if not name.startswith(("home_section_", "home_recipe_")):
             continue
         m = _SHARED_KEY.search(comment)
         key = m.group(1) if m else name.replace("_", ".")
+        if name.startswith("home_recipe_") and not PRESET_NAME.fullmatch(key):
+            continue
         names = tuple(_COMMENT_PLACEHOLDER.findall(comment))
         if len(re.findall(r"%\d+\$s", text)) > len(names):
             print(f"{name}: its comment names no placeholder; left out", file=sys.stderr)
@@ -246,7 +253,7 @@ def notice_text(
         "Languages: " + ", ".join(LANGUAGE_NAMES.get(loc, loc) for loc in locales) + ".", width=78
     )
     extra = ", ".join(f'"{key}"' for key, _ in ANDROID_KEYS.values())
-    keys = f'"home.section.*" and {extra}' if android_source else '"home.section.*"'
+    keys = f'"home.section.*", "home.recipe.*.name" and {extra}' if android_source else '"home.section.*"'
     sources = ""
     if android_source:
         sources += f"""
@@ -269,10 +276,10 @@ def notice_text(
     )
     intro = textwrap.fill(
         'The translated titles of the rows a Silo server words itself (Home sections and recommendation '
-        'rows, catalog keys "home.section.*")'
+        'rows, catalog keys "home.section.*" and "home.recipe.*.name")'
         + (
             ", the line naming the profile that shared a collection, the heading of a title page's "
-            '"Also in" row and the notice that the server stopped a video left paused too long '
+            '"Also in" row, the years under a series card and the notice that the server stopped a video left paused too long '
             f"(catalog keys {extra})"
             if android_source
             else ""

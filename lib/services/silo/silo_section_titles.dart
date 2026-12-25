@@ -13,6 +13,9 @@ import 'silo_catalog_strings.dart';
 abstract final class SiloSectionTitles {
   static const _prefix = 'home.section.';
 
+  /// A row named after a preset of Silo's "Add row" gallery (Silo Android #1584).
+  static final _presetName = RegExp(r'^home\.recipe\.\w+\.name$');
+
   /// The title to show for a row whose JSON is [row] (`title`, `title_key`,
   /// `title_args`).
   static String of(Map<String, dynamic> row) =>
@@ -24,7 +27,7 @@ abstract final class SiloSectionTitles {
   /// [titleArgs] is a map of named arguments (`{"genre": "Drama"}` fills
   /// `{genre}`) or a list of positional ones (`["Drama"]` fills `{0}`).
   static String localize({required Object? titleKey, Object? titleArgs, required String fallback}) {
-    if (titleKey is! String || !titleKey.startsWith(_prefix)) return fallback;
+    if (titleKey is! String || !(titleKey.startsWith(_prefix) || _presetName.hasMatch(titleKey))) return fallback;
     final args = <String, String>{
       if (titleArgs is Map)
         for (final MapEntry(:key, :value) in titleArgs.entries) key.toString(): ?_arg(value),

@@ -7641,6 +7641,12 @@ class Translations$siloAudio$en {
 	/// en: 'Forward ${n} seconds'
 	String skipForward({required Object n}) => 'Forward ${n} seconds';
 
+	/// en: 'End of chapter'
+	String get sleepEndOfChapter => 'End of chapter';
+
+	/// en: 'End of part'
+	String get sleepEndOfPart => 'End of part';
+
 	/// en: 'Previous chapter'
 	String get previousChapter => 'Previous chapter';
 
@@ -13317,6 +13323,8 @@ extension on Translations {
 			'siloAudio.finished' => 'You\'ve reached the end of this book.',
 			'siloAudio.skipBack' => ({required Object n}) => 'Back ${n} seconds',
 			'siloAudio.skipForward' => ({required Object n}) => 'Forward ${n} seconds',
+			'siloAudio.sleepEndOfChapter' => 'End of chapter',
+			'siloAudio.sleepEndOfPart' => 'End of part',
 			'siloAudio.previousChapter' => 'Previous chapter',
 			'siloAudio.nextChapter' => 'Next chapter',
 			'siloAudio.playPause' => 'Play or pause',

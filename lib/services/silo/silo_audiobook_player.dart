@@ -183,6 +183,54 @@ class SiloAudiobookPlayer extends ChangeNotifier {
   int get chapterIndex => timeline.chapterIndexAt(bookSeconds);
   SiloAudiobookChapter? get currentChapter => chapterIndex < 0 ? null : timeline.chapters[chapterIndex];
 
+  /// Minutes left on the sleep timer; null when it is off or waits for the
+  /// end of the chapter.
+  int? get sleepMinutesLeft => _sleepMinutesLeft;
+  int? _sleepMinutesLeft;
+
+  /// Playback pauses when the chapter (or, without chapters, the part) playing
+  /// now ends.
+  bool get sleepsAtChapterEnd => _sleepsAtChapterEnd;
+  bool _sleepsAtChapterEnd = false;
+  Timer? _sleepTimer;
+
+  static const sleepMinutes = <int>[15, 30, 45, 60];
+
+  void sleepAfter(int minutes) {
+    _clearSleep();
+    _sleepMinutesLeft = minutes;
+    _sleepTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      final left = (_sleepMinutesLeft ?? 1) - 1;
+      if (left > 0) {
+        _sleepMinutesLeft = left;
+        notifyListeners();
+        return;
+      }
+      _clearSleep();
+      notifyListeners();
+      unawaited(pause());
+    });
+    notifyListeners();
+  }
+
+  void sleepAtChapterEnd() {
+    _clearSleep();
+    _sleepsAtChapterEnd = true;
+    notifyListeners();
+  }
+
+  void cancelSleep() {
+    _clearSleep();
+    notifyListeners();
+  }
+
+  void _clearSleep() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    _sleepMinutesLeft = null;
+    _sleepsAtChapterEnd = false;
+  }
+
   static const speeds = <double>[0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
   static const minSpeed = 0.5;
   static const maxSpeed = 3.0;
@@ -292,8 +340,17 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     final part = _part;
     if (_closing || part == null || _stream == null || _loading) return;
     final chapter = chapterIndex;
+    final before = bookSeconds;
     _bookSeconds.value = timeline.clamp(part.offsetSeconds + local.inMilliseconds / 1000.0);
     _heardSeconds = bookSeconds;
+    // Only playing on into the next chapter ends one: a late position from
+    // before a jump is further away than one tick at the highest speed.
+    if (_sleepsAtChapterEnd && chapterIndex == chapter + 1 && bookSeconds - before < 2 * maxSpeed) {
+      _clearSleep();
+      unawaited(pause());
+      notifyListeners();
+      return;
+    }
     // The page names the chapter and dims Next Chapter in the last one.
     if (chapterIndex != chapter) notifyListeners();
   }
@@ -320,7 +377,9 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     final stream = _stream;
     if (part == null || stream == null || _loading || _closing) return;
     if (part.index + 1 < timeline.parts.length) {
-      await _loadAt(timeline.parts[part.index + 1].offsetSeconds, play: true);
+      final sleeps = _sleepsAtChapterEnd;
+      if (sleeps) _clearSleep();
+      await _loadAt(timeline.parts[part.index + 1].offsetSeconds, play: !sleeps);
       return;
     }
     // The end of the book.
@@ -332,6 +391,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     unawaited(_savePlace());
     _playing = false;
     _finished = true;
+    _clearSleep();
     notifyListeners();
     _publishState(force: true);
   }
@@ -568,6 +628,7 @@ class SiloAudiobookPlayer extends ChangeNotifier {
     _closing = true;
     _generation++;
     _stream = null;
+    _clearSleep();
     _stopProgressTimer();
     // Not awaited: nothing below depends on the cancels landing.
     for (final sub in _subs) {

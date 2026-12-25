@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../navigation/profile_navigation_scope.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/app_locale_utils.dart';
@@ -40,7 +41,7 @@ class SiloCalendarScreen extends StatefulWidget {
   State<SiloCalendarScreen> createState() => _SiloCalendarScreenState();
 }
 
-class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
+class _SiloCalendarScreenState extends State<SiloCalendarScreen> with RouteAware {
   late DateTime _today = siloCalendarDay(widget.now ?? DateTime.now());
   late DateTime _weekStart = siloCalendarWeekStart(_today);
   SiloCalendarFilter _filter = SiloCalendarFilter.following;
@@ -56,6 +57,9 @@ class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
   final _nextFocus = FocusNode(debugLabel: 'SiloCalendarNextWeek');
   final _todayFocus = FocusNode(debugLabel: 'SiloCalendarToday');
   final _firstEventFocus = FocusNode(debugLabel: 'SiloCalendarFirstEvent');
+
+  /// Around the week's rows, to know whether one of them has the focus.
+  final _eventsFocus = FocusNode(debugLabel: 'SiloCalendarEvents', canRequestFocus: false, skipTraversal: true);
 
   @override
   void initState() {
@@ -90,8 +94,54 @@ class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
     }
   }
 
+  RouteObserver<PageRoute<dynamic>>? _routeObserver;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final observer = ProfileNavigationScope.maybeOf(context)?.routeObserver;
+    if (observer != _routeObserver) {
+      _routeObserver?.unsubscribe(this);
+      _routeObserver = observer;
+      final route = ModalRoute.of(context);
+      if (observer != null && route is PageRoute<dynamic>) observer.subscribe(this, route);
+    }
+  }
+
+  /// Back from a title or the player: read the week again behind the rows on
+  /// screen (Silo Android #1428).
+  @override
+  void didPopNext() => unawaited(refreshShown());
+
+  /// Reads the shown week again, keeping what is drawn if it fails. A day
+  /// that has turned meanwhile moves the Today heading.
+  @visibleForTesting
+  Future<void> refreshShown() async {
+    if (_loading || _week == null) return;
+    final seq = ++_seq;
+    try {
+      final week = await widget.client.calendar.fetchWeek(_weekStart, filter: _filter, now: widget.now);
+      if (!mounted || seq != _seq) return;
+      final hadFocus = _eventsFocus.hasFocus;
+      setState(() {
+        _today = siloCalendarDay(widget.now ?? DateTime.now());
+        _week = week;
+      });
+      if (!hadFocus) return;
+      // The focused row may be gone: don't leave the remote without a target.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _eventsFocus.hasFocus || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        (_hasEvents ? _firstEventFocus : _filterFocus[_filter]!).requestFocus();
+      });
+    } catch (e) {
+      appLogger.d('Silo calendar: refresh failed; keeping the week', error: e.runtimeType);
+    }
+  }
+
   @override
   void dispose() {
+    _routeObserver?.unsubscribe(this);
+    _eventsFocus.dispose();
     for (final node in _filterFocus.values) {
       node.dispose();
     }
@@ -331,7 +381,12 @@ class _SiloCalendarScreenState extends State<SiloCalendarScreen> {
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
-        sliver: SliverList.list(children: children),
+        sliver: Focus(
+          focusNode: _eventsFocus,
+          // Its semantics node is a box, which a sliver cannot be.
+          includeSemantics: false,
+          child: SliverList.list(children: children),
+        ),
       ),
     ];
   }
