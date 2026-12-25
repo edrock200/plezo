@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.95.0
+
+Released 2026-12-25. Android and Windows.
+
 - **Silo audiobooks: sleep timer:** the audiobook player has a *Sleep timer*. Playback pauses after 15, 30, 45 or 60 minutes, or when the chapter ends.
 - **Closing the picture-in-picture window stops the video:** on Android, closing the small window could leave the sound playing with no picture. It now pauses. *(every server type)*
 - **Silo: signing in at an `http://` address that forwards to `https://` works:** Plezilo now saves the secure address. Before, the server was found but signing in failed. *(If this happened to you, add the server again.)*
