@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.96.0
+
+Released 2026-12-26. Android and Windows.
+
 This preview comes from a full check of the app: mostly fixes for things that could go wrong.
 
 - **IPTV recordings are much harder to lose:**
