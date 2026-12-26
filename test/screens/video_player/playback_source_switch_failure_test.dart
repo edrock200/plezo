@@ -11,6 +11,8 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_server_client.dart';
+import 'package:plezy/media/seek_reanchor.dart';
+import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/server_capabilities.dart';
 import 'package:plezy/models/download_models.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
@@ -180,10 +182,12 @@ void main() {
 
         for (final refused in [false, true]) {
           final opens = fakePlayer.openedUrls.length;
+          Duration? origin;
           client.failNextStart = refused;
           client.onStart = () {
             fakePlayer.commandLog.clear();
             unawaited(key.currentState!.debugSeekPlaybackForTesting(const Duration(minutes: 5)));
+            origin = key.currentState!.debugSeekOriginForTesting();
             unawaited(key.currentState!.debugSeekPlaybackForTesting(const Duration(minutes: 9)));
           };
           expect(
@@ -193,6 +197,7 @@ void main() {
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 20));
           }
+          expect(origin, const Duration(minutes: 5), reason: 'the next skip counts from the held one');
           expect(fakePlayer.openedUrls, hasLength(opens + (refused ? 0 : 1)));
           expect(fakePlayer.commandLog.where((c) => c.startsWith('seek:')), ['seek:540000']);
           expect(fakePlayer.state.position, const Duration(minutes: 9));
@@ -241,6 +246,46 @@ void main() {
         ]);
         expect(fakePlayer.state.position, const Duration(minutes: 7));
         expect(find.widgetWithText(FilledButton, t.common.retry), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+  });
+
+  testWidgets('a refused seek re-anchor plays on, or starts again at the target when the session ended', (
+    tester,
+  ) async {
+    final fakePlayer = _SwitchPlayer();
+    final client = _SessionClient()..origin = const Duration(minutes: 10);
+    await withMockPlayerChannels(
+      methodChannelName: 'com.plezy/mpv_player',
+      eventChannelName: 'com.plezy/mpv_player/events',
+      testBody: () async {
+        final key = await _pushScreen(tester, db: db, fakePlayer: fakePlayer, client: client);
+        expect(await switchSource(tester, key, newAudioStreamId: 2), PlaybackSourceChangeOutcome.applied);
+
+        // Before the stream's origin: only a reopened stream reaches it.
+        Future<void> refusedSeek() async {
+          client.failNextStart = true;
+          unawaited(key.currentState!.debugSeekPlaybackForTesting(const Duration(minutes: 3)));
+          for (var i = 0; i < 100; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+          }
+        }
+
+        client.live = true;
+        await refusedSeek();
+        expect(client.holds, ['hold sess', 'release sess']);
+        expect(fakePlayer.openedUrls, hasLength(1));
+
+        client.live = false;
+        client.origin = Duration.zero;
+        await refusedSeek();
+        expect(client.holds, hasLength(4));
+        expect(fakePlayer.openedUrls, hasLength(2));
+        expect(fakePlayer.state.position, const Duration(minutes: 3));
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
@@ -492,6 +537,9 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
 
   String? get playSessionId => null;
 
+  /// Where the stream starts within the item.
+  Duration? origin;
+
   @override
   SourceTrackPickSink trackPickSink(String itemId) => _RecordingSink(itemId, picks);
 
@@ -523,6 +571,15 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
       availableVersions: const [],
       activeAudioStreamId: options.selectedAudioStreamId,
       playSessionId: playSessionId,
+      mediaInfo: origin == null
+          ? null
+          : MediaSourceInfo(
+              videoUrl: 'https://example.invalid/${options.metadata.id}',
+              audioTracks: const [],
+              subtitleTracks: const [],
+              chapters: const [],
+              timelineOffset: origin!,
+            ),
       videoUrl:
           'https://example.invalid/${options.metadata.id}/${options.qualityPreset.name}'
           '/audio-${options.selectedAudioStreamId}',
@@ -540,8 +597,15 @@ class _SwitchClient with PlaybackReportRecorder implements MediaServerClient, So
 }
 
 /// A server whose stream lives only as long as its playback session (Silo).
-class _SessionClient extends _SwitchClient implements PlaybackSessionRestartGuard {
+class _SessionClient extends _SwitchClient implements PlaybackSessionRestartGuard, SeekReanchorSupport {
   bool live = true;
+  final holds = <String>[];
+
+  @override
+  void holdSessionForSeekReanchor(String playSessionId) => holds.add('hold $playSessionId');
+
+  @override
+  void releaseSeekReanchorHold(String playSessionId) => holds.add('release $playSessionId');
 
   @override
   String? get playSessionId => 'sess';

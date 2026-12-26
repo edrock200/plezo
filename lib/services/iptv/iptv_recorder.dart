@@ -27,7 +27,8 @@ typedef IptvRecordingResolver = Future<IptvRecordingTarget?> Function(String sou
 /// its segments. Nothing is converted. Recordings run while Plezilo runs: a
 /// scheduled recording whose start passes while the app is closed starts when
 /// it opens again (if the programme is still on), and one cut off by the app
-/// closing keeps what it recorded and is marked failed.
+/// closing keeps what it recorded: it carries on in the same file while the
+/// programme is on, else that part is listed as the recording.
 class IptvRecorder {
   IptvRecorder({
     required this.store,
@@ -97,12 +98,24 @@ class IptvRecorder {
   bool isRecording(String recordingId) => _active.containsKey(recordingId);
 
   /// Set timers for every scheduled recording, start the ones on air, and
-  /// mark recordings cut off by a previous exit as failed.
+  /// carry on or finish recordings cut off by a previous exit.
   Future<void> restore() async {
     final now = _nowSeconds();
     for (final r in await store.recordings()) {
-      if (r.state == IptvRecordingState.recording && !_active.containsKey(r.id)) {
-        await _update(r, state: IptvRecordingState.failed, error: 'interrupted');
+      // 'interrupted' rows are from versions that gave up here, keeping a file
+      // no screen listed.
+      final cutOff = r.state == IptvRecordingState.recording && !_active.containsKey(r.id);
+      if (cutOff && r.stop > now) {
+        appLogger.i('[iptv] recording cut off by an exit carries on');
+        _arm(r);
+      } else if (cutOff || (r.state == IptvRecordingState.failed && r.error == 'interrupted' && r.path != null)) {
+        final bytes = await _fileBytes(r.path);
+        await _update(
+          r,
+          state: bytes > 0 ? IptvRecordingState.completed : IptvRecordingState.failed,
+          bytes: bytes,
+          error: 'interrupted',
+        );
       } else if (r.state == IptvRecordingState.scheduled) {
         if (r.stop <= now) {
           await _update(r, state: IptvRecordingState.failed, error: 'missed');
@@ -110,6 +123,16 @@ class IptvRecorder {
           _arm(r);
         }
       }
+    }
+  }
+
+  static Future<int> _fileBytes(String? path) async {
+    if (path == null) return 0;
+    try {
+      final file = File(path);
+      return await file.exists() ? await file.length() : 0;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -157,15 +180,19 @@ class IptvRecorder {
 
   void _arm(IptvRecordingRow row) {
     _timers.remove(row.id)?.cancel();
-    final wait = row.start - _nowSeconds();
+    final now = _nowSeconds();
+    if (row.stop <= now) {
+      // The device slept through it.
+      unawaited(_update(row, state: IptvRecordingState.failed, error: 'missed'));
+      return;
+    }
+    final wait = row.start - now;
     if (wait <= 0) {
       unawaited(_record(row));
       return;
     }
-    _timers[row.id] = Timer(Duration(seconds: wait), () {
-      _timers.remove(row.id);
-      unawaited(_record(row));
-    });
+    // In short steps: a device that slept meanwhile stops this clock.
+    _timers[row.id] = Timer(Duration(seconds: min(wait, 30)), () => _arm(row));
   }
 
   /// Cancel a scheduled or running recording. A running one keeps what it
@@ -246,9 +273,16 @@ class IptvRecorder {
       _active.remove(row.id);
       appLogger.w('[iptv] recording could not start: ${active.stopped ? 'cancelled' : 'channel unavailable'}');
       if (!_deleted.contains(row.id)) {
+        // One carried on after an exit already has a part.
+        final bytes = await _fileBytes(row.path);
         await _update(
           row,
-          state: active.stopped ? IptvRecordingState.cancelled : IptvRecordingState.failed,
+          bytes: bytes,
+          state: bytes > 0
+              ? IptvRecordingState.completed
+              : active.stopped
+              ? IptvRecordingState.cancelled
+              : IptvRecordingState.failed,
           error: active.stopped ? null : 'channel unavailable',
         );
       }
@@ -262,11 +296,14 @@ class IptvRecorder {
     final until = DateTime.fromMillisecondsSinceEpoch(row.stop * 1000);
     final stopTimer = Timer(until.difference(DateTime.now()), active.stop);
     appLogger.i('[iptv] recording started (${isHls ? 'hls' : 'stream'})');
-    var bytes = 0;
     String? error;
     final sink = file.openWrite(mode: FileMode.append);
     try {
-      bytes = isHls ? await _recordHls(target, sink, active, until) : await _recordStream(target, sink, active, until);
+      if (isHls) {
+        await _recordHls(target, sink, active, until);
+      } else {
+        await _recordStream(target, sink, active, until);
+      }
     } catch (e) {
       error = 'stream failed (${e.runtimeType})';
       appLogger.w('[iptv] recording stream failed (${e.runtimeType})');
@@ -281,6 +318,9 @@ class IptvRecorder {
       unawaited(_reportBackgroundState());
       return;
     }
+    // The file, not this run's count: it may carry on an earlier one, or have
+    // failed after hours.
+    final bytes = await _fileBytes(file.path);
     final ok = bytes > 0;
     await _update(
       row,
@@ -315,49 +355,66 @@ class IptvRecorder {
     return old.length;
   }
 
+  /// A connection must deliver this much to count as a working one; less (or
+  /// nothing: the account's connections are in use) backs off.
+  static const _workingBytes = 64 * 1024;
+
+  /// No data for this long: the provider stalled without closing.
+  @visibleForTesting
+  static Duration stallTimeout = const Duration(seconds: 25);
+
   /// A continuous stream (MPEG-TS): reconnects (with back-off) until [until]
-  /// when the provider drops the connection.
-  Future<int> _recordStream(IptvRecordingTarget target, IOSink sink, _ActiveRecording active, DateTime until) async {
+  /// when the provider drops the connection or stalls. Gives up after a few
+  /// failures only while nothing has been recorded.
+  Future<void> _recordStream(IptvRecordingTarget target, IOSink sink, _ActiveRecording active, DateTime until) async {
     var bytes = 0;
     var failures = 0;
     while (!active.stopped && DateTime.now().isBefore(until)) {
       try {
         final request = http.Request('GET', Uri.parse(target.url))..headers.addAll(target.headers);
         final response = await _client.send(request).timeout(const Duration(seconds: 20));
+        if (active.stopped) {
+          unawaited(response.stream.listen(null).cancel());
+          break;
+        }
         if (response.statusCode >= 400) throw HttpException('HTTP ${response.statusCode}');
         final done = Completer<void>();
-        late final StreamSubscription<List<int>> sub;
-        sub = response.stream.listen(
-          (chunk) {
-            sink.add(chunk);
-            bytes += chunk.length;
-            failures = 0;
-          },
-          onError: (Object e) {
-            if (!done.isCompleted) done.complete();
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-          cancelOnError: true,
-        );
+        var received = 0;
+        final sub = response.stream
+            .timeout(stallTimeout)
+            .listen(
+              (chunk) {
+                sink.add(chunk);
+                bytes += chunk.length;
+                received += chunk.length;
+                if (received >= _workingBytes) failures = 0;
+              },
+              onError: (Object e) {
+                if (!done.isCompleted) done.complete();
+              },
+              onDone: () {
+                if (!done.isCompleted) done.complete();
+              },
+              cancelOnError: true,
+            );
         active.onStop = () {
           unawaited(sub.cancel());
           if (!done.isCompleted) done.complete();
         };
         await done.future;
+        active.onStop = null;
+        if (received < _workingBytes) failures++;
       } catch (e) {
         failures++;
-        if (failures > 6) rethrow;
+        if (failures > 6 && bytes == 0) rethrow;
       }
       if (active.stopped || !DateTime.now().isBefore(until)) break;
-      await Future<void>.delayed(Duration(seconds: min(30, 1 << failures)));
+      await active.pause(_backOff(failures));
     }
-    return bytes;
   }
 
   /// An HLS stream: poll the media playlist and append new segments.
-  Future<int> _recordHls(IptvRecordingTarget target, IOSink sink, _ActiveRecording active, DateTime until) async {
+  Future<void> _recordHls(IptvRecordingTarget target, IOSink sink, _ActiveRecording active, DateTime until) async {
     var bytes = 0;
     var playlistUri = Uri.parse(target.url);
     final seen = <String>{};
@@ -371,9 +428,12 @@ class IptvRecorder {
           playlistUri = parsed.variant!;
           continue;
         }
-        for (final segment in parsed.segments) {
+        for (final (i, segment) in parsed.segments.indexed) {
           if (active.stopped) break;
-          if (!seen.add(segment.toString())) continue;
+          // Numbered playlists by number and path: a provider may sign every
+          // answer's addresses anew.
+          final first = parsed.firstSequence;
+          if (!seen.add(first == null ? segment.toString() : '${first + i} ${segment.path}')) continue;
           final data = await _client.get(segment, headers: target.headers).timeout(const Duration(seconds: 30));
           if (data.statusCode >= 400) continue;
           sink.add(data.bodyBytes);
@@ -381,26 +441,31 @@ class IptvRecorder {
         }
         failures = 0;
         if (parsed.ended) break;
-        await Future<void>.delayed(Duration(seconds: parsed.targetDuration.clamp(2, 10)));
+        await active.pause(Duration(seconds: parsed.targetDuration.clamp(2, 10)));
       } catch (e) {
         failures++;
-        if (failures > 6) rethrow;
-        await Future<void>.delayed(Duration(seconds: min(30, 1 << failures)));
+        if (failures > 6 && bytes == 0) rethrow;
+        await active.pause(_backOff(failures));
       }
     }
-    return bytes;
   }
+
+  static Duration _backOff(int failures) => Duration(seconds: min(30, 1 << min(failures, 5)));
 
   /// A master playlist's first (highest listed) variant, or a media
   /// playlist's segments.
   @visibleForTesting
-  static ({Uri? variant, List<Uri> segments, int targetDuration, bool ended}) parseHlsPlaylist(String body, Uri base) {
+  static ({Uri? variant, List<Uri> segments, int targetDuration, bool ended, int? firstSequence}) parseHlsPlaylist(
+    String body,
+    Uri base,
+  ) {
     final lines = body.split(RegExp(r'\r?\n')).map((l) => l.trim()).toList();
     Uri? variant;
     var bestBandwidth = -1;
     final segments = <Uri>[];
     var targetDuration = 6;
     var ended = false;
+    int? firstSequence;
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       if (line.startsWith('#EXT-X-STREAM-INF')) {
@@ -412,6 +477,8 @@ class IptvRecorder {
         }
       } else if (line.startsWith('#EXT-X-TARGETDURATION:')) {
         targetDuration = int.tryParse(line.substring(22)) ?? targetDuration;
+      } else if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+        firstSequence = int.tryParse(line.substring(22).trim());
       } else if (line.startsWith('#EXT-X-ENDLIST')) {
         ended = true;
       } else if (line.isNotEmpty && !line.startsWith('#') && variant == null) {
@@ -423,6 +490,7 @@ class IptvRecorder {
       segments: variant == null ? segments : const [],
       targetDuration: targetDuration,
       ended: ended,
+      firstSequence: firstSequence,
     );
   }
 }
@@ -437,8 +505,14 @@ class _ActiveRecording {
   bool stopped = false;
   final Completer<void> finished = Completer<void>();
   void Function()? onStop;
+  final Completer<void> _stop = Completer<void>();
+
+  /// Waits [duration], or until [stop].
+  Future<void> pause(Duration duration) => _stop.future.timeout(duration, onTimeout: () {});
+
   void stop() {
     stopped = true;
+    if (!_stop.isCompleted) _stop.complete();
     onStop?.call();
   }
 }

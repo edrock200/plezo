@@ -109,6 +109,9 @@ class DesktopVideoControls extends StatefulWidget {
   /// Called when a seek should be executed by the owning screen.
   final Future<void> Function(Duration position)? onSeekRequested;
 
+  /// Where a relative skip counts from; null is the player's position.
+  final Duration Function()? seekOrigin;
+
   /// Called when a seek operation completes successfully.
   final Function(Duration position)? onSeekCompleted;
 
@@ -157,6 +160,7 @@ class DesktopVideoControls extends StatefulWidget {
     this.onContentStripVisibilityChanged,
     this.chromeController,
     this.onSeekRequested,
+    this.seekOrigin,
     this.onSeekCompleted,
   });
 
@@ -234,7 +238,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
     _bindChapterLabelStreams();
     widget.chromeController?.addListener(_onChromeControllerChanged);
     _timelineSeek = DebouncedSeekAccumulator(
-      currentPosition: () => widget.player.state.position,
+      currentPosition: () => widget.seekOrigin?.call() ?? widget.player.state.position,
       duration: () => widget.player.state.duration,
       seek: widget.onSeekEnd,
       playheadJumps: widget.player.streams.playheadJump,

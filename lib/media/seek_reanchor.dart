@@ -16,6 +16,10 @@ abstract interface class SeekReanchorSupport {
   /// next `getPlaybackInitialization` with `seekReanchor` reuses it. The
   /// client releases it itself when no such call follows.
   void holdSessionForSeekReanchor(String playSessionId);
+
+  /// The reload the hold was for never replaced the stream: the session, if
+  /// it still plays, carries on as before.
+  void releaseSeekReanchorHold(String playSessionId);
 }
 
 /// Whether a seek to [target] (item time) leaves what the open stream can

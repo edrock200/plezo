@@ -82,6 +82,21 @@ void main() {
     expect(await tester.runAsync(() => store.channelCount(saved.single.id)), 6);
   });
 
+  testWidgets('leaving while the source is read keeps nothing of it', (tester) async {
+    tall(tester);
+    await tester.pumpWidget(_app(screen()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Playlist (M3U) address'), '${server.base}/playlist.m3u');
+    await tester.ensureVisible(find.text('Add source'));
+    await tester.tap(find.text('Add source'));
+    await tester.pump();
+    await tester.pumpWidget(_app(const SizedBox()));
+    await settle(tester);
+    expect(server.requests, isNotEmpty);
+    expect(saved, isEmpty);
+    expect(await tester.runAsync(() => store.storedSourceIds()), isEmpty);
+  });
+
   testWidgets('a refused Xtream login is reported and nothing is saved', (tester) async {
     server.refuseLogin = true;
     tall(tester);

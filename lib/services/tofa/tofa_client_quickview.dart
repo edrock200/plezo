@@ -126,7 +126,7 @@ extension _TofaQuickView on TofaClient {
     }
     return JellyfinTrickplayService.forSheets(
       sheetUrl: (width, index) => _api.resolveUrl(
-        '/api/v1/media/${TofaClient._seg(fileId)}/quickview/tiles/$width/$index?st=${Uri.encodeQueryComponent(token)}',
+        '/api/v1/media/${TofaClient._seg(fileId)}/quickview/tiles/$width/$index?st=${Uri.encodeQueryComponent(_imageToken?.token ?? token)}',
       ),
       manifest: manifest,
     );

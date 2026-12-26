@@ -44,6 +44,7 @@ internal class FastStartDataSource(
     val largestIndex: Int = 32 * 1024 * 1024,
     val pieceBytes: Int = 512 * 1024,
     val rewindBytes: Int = 512 * 1024,
+    val startBytes: Long = 64L * 1024 * 1024,
     val parkMs: Long = 10_000,
     val stallMs: Long = 8_000
   )
@@ -187,7 +188,8 @@ internal class FastStartDataSource(
       finishStart(keepHead = true)
     } else {
       total = length
-      kept = ByteArray(tuning.rewindBytes)
+      // Twice what is kept, so making room moves the bytes once per rewindBytes, not on every read.
+      kept = ByteArray(2 * tuning.rewindBytes)
     }
     return length
   }
@@ -219,6 +221,11 @@ internal class FastStartDataSource(
       if (phase == Phase.STARTING) keep(buffer, offset, count)
       headPosition += count
       if (phase == Phase.STARTING && !layoutKnown) lookForFrontIndex()
+      if (phase == Phase.STARTING && headPosition > tuning.startBytes) {
+        // Playing from the start without a trip to the index: there is none, or it was at the front.
+        finishStart(keepHead = true)
+        kept = ByteArray(0)
+      }
     }
     return count
   }
@@ -230,9 +237,13 @@ internal class FastStartDataSource(
 
   /** Remembers the last bytes read: an extractor goes back a little behind where it left. */
   private fun keep(buffer: ByteArray, offset: Int, count: Int) {
-    val size = kept.size
+    val size = tuning.rewindBytes
     val fresh = minOf(count, size)
     val have = (headPosition - keptFrom).toInt()
+    if (fresh == count && have + count <= kept.size) {
+      buffer.copyInto(kept, have, offset, offset + count)
+      return
+    }
     val stay = minOf(have, size - fresh)
     if (stay < have) kept.copyInto(kept, 0, have - stay, have)
     buffer.copyInto(kept, stay, offset + count - fresh, offset + count)

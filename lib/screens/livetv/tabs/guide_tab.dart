@@ -468,6 +468,9 @@ class GuideTabState extends State<GuideTab>
     final endEpoch = requestGridEnd.millisecondsSinceEpoch ~/ 1000;
     final from = DateTime.fromMillisecondsSinceEpoch(startEpoch * 1000, isUtc: true);
     final to = DateTime.fromMillisecondsSinceEpoch(endEpoch * 1000, isUtc: true);
+    // A guide refresh replaces the rows read per channel: ask for them again
+    // as they are drawn (the client skips what it still has).
+    _sentShown.clear();
     setState(() => _isLoading = true);
 
     try {
@@ -1610,7 +1613,8 @@ class GuideTabState extends State<GuideTab>
   void _onGuideFilled() {
     _guideFilledReload?.cancel();
     _guideFilledReload = Timer(const Duration(milliseconds: 600), () {
-      if (mounted && !_isLoading) unawaited(_loadPrograms());
+      if (!mounted) return;
+      _isLoading ? _onGuideFilled() : unawaited(_loadPrograms());
     });
   }
 

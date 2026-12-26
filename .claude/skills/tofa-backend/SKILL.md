@@ -420,3 +420,6 @@ to the address the user typed (LAN or custom URL); relay support is a follow-up.
   `X-Tofa-Platform` values for desktops; QuickView image signing; the live library-row
   hand-over; `/collections/{id}/play` for custom ids; `/media?cast=` taking a name; the events
   socket's profile.
+- **2.96.0:** connections of one sign-in share a refresh token: a rotated pair goes to every live client and stored row
+  holding the old one (`updateTofaSession`). The image cache ignores the `st` of `/cache/` URLs (`stableArtworkUrl`),
+  so a renewed image token does not fetch every poster again.

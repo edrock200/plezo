@@ -636,6 +636,16 @@ void main() {
       expect(fake.to('GET', '/api/v1/stream/f-1/info'), hasLength(1), reason: 'the session is not restarted');
     });
 
+    test('a stream the player never opened is stopped without a position', () async {
+      final (c, _) = await start();
+      fake.on('POST', '/api/v1/stream/s/sid-1/stopped', (_) => http.Response('', 204));
+      await c.dropUnplayedSession('sid-1');
+      await c.dropUnplayedSession('sid-1');
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/progress'), isEmpty);
+      expect(fake.to('POST', '/api/v1/stream/s/sid-1/stopped'), hasLength(1));
+      expect(c.isSessionLive('sid-1'), isFalse);
+    });
+
     test('closing posts the last position, then stopped', () async {
       final (c, _) = await start();
       fake.on('POST', '/api/v1/stream/s/sid-1/progress', (_) => http.Response('', 204));

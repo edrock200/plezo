@@ -614,6 +614,9 @@ class PlexVideoControls extends StatefulWidget {
   /// playback state around the native player seek.
   final Future<void> Function(Duration position)? onSeekRequested;
 
+  /// Where a relative skip counts from; null is the player's position.
+  final Duration Function()? seekOrigin;
+
   /// Called for app-level playback-rate requests (speed sheet, keyboard
   /// shortcuts, long-press 2x) so the owning screen can apply the rate and
   /// declare it to a Watch Together room. Falls back to [Player.setRate].
@@ -757,6 +760,7 @@ class PlexVideoControls extends StatefulWidget {
     this.onSubtitleTrackChanged,
     this.onSecondarySubtitleTrackChanged,
     this.onSeekRequested,
+    this.seekOrigin,
     this.onRateRequested,
     this.onPlayPauseRequested,
     this.onSeekCompleted,
@@ -978,7 +982,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
       trailing: true,
     );
     _hiddenSeek = DebouncedSeekAccumulator(
-      currentPosition: () => widget.player.state.position,
+      currentPosition: () => widget.seekOrigin?.call() ?? widget.player.state.position,
       duration: () => widget.player.state.duration,
       seek: (target) => unawaited(_seekToPosition(target)),
       playheadJumps: widget.player.streams.playheadJump,
@@ -1127,6 +1131,12 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
         _markers = [];
         _markersLoaded = false;
       });
+      if (_siloLiveCuesShowing) {
+        // The live AI lines belonged to the last item; its controller can no
+        // longer give the player's own subtitles back.
+        _siloLiveCuesShowing = false;
+        _setSubtitleVisibility(_subtitlesVisible);
+      }
       _clearCurrentMarker();
       _loadPlaybackExtras();
     }

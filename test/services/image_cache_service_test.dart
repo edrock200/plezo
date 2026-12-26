@@ -195,6 +195,10 @@ void main() {
         'https://jf.example/Items/1/Images/Primary?maxWidth=300&api_key=',
       );
       expect(redactArtworkUrl('https://cdn.example/poster.jpg'), 'https://cdn.example/poster.jpg');
+      const tofa = 'https://tofa.example/cache/ab/poster.webp?st=';
+      expect(redactArtworkUrl('${tofa}one'), tofa);
+      expect(stableArtworkUrl('${tofa}one'), stableArtworkUrl('${tofa}two'), reason: 'one picture, a renewed token');
+      expect(stableArtworkUrl('https://cdn.example/p.jpg?st=2026'), 'https://cdn.example/p.jpg?st=2026');
     });
 
     test('the cache stores the redacted URL but downloads with the token', () async {

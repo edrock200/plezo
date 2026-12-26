@@ -124,6 +124,17 @@ opens the same file in its own isolate (`IptvDatabase.openSync`); WAL mode lets 
   re-checks Live TV availability and libraries; the Live TV screen reloads on `IptvDataRevision.changes` and
   `IptvParentalGate.revision`.
 
+**2.96.0:** a refresh asked for while another runs shares it only when that one covers it (same settings, same
+parts); otherwise one follow-up runs after it. A failed refresh is not retried for 30 minutes, also after an
+earlier success. When some guides of a source fail, `commitProgrammeImport(keepOthers: true)` replaces only the
+channels the others brought. Old programmes are pruned at every guide import.
+
+**Login in playlist addresses** (`IptvLoginMask`): a `get.php?username=&password=` playlist writes its login into
+every address. `channels.url`, `catchup_source`, `vod.url` and the header guides are stored with a mark in its
+place; `liveUrlOf`, `catchupUrlOf`, `streamUrlFor` and `guideUrls` put it back from the encrypted connection.
+Never use a stored `url` directly. Addresses of other forms (a token in the query) are stored as they are.
+Every address about to be opened goes through `LogRedactionManager.registerStreamUrl` (players print it).
+
 ### Live TV
 
 - `IptvClient.shownChannels()` is the one channel list: hidden channels, hidden groups and (while locked) the
@@ -239,12 +250,24 @@ Deleting a rule cancels its scheduled airings and keeps finished recordings.
 
 **Android background** (`IptvRecordingService`, `com.plezy/iptv_recording`): the recorder sends `setState`
 (active titles, next scheduled start) on every change. While a recording runs or one is due within 12 h,
-`PlezyActivity.onPause` starts a `dataSync` foreground service with an ongoing notification ("Plezilo is
+`PlezyActivity.onPause` starts a foreground service (type `specialUse` from Android 14, because Android 15 ends
+a `dataSync` one after 6 hours; `dataSync` below) with an ongoing notification ("Plezilo is
 recording" / "has a recording due"); `onResume` stops it, and it stops when nothing is armed. It must start
 from `onPause` (Android 12+ refuses a foreground-service start from the background). It keeps the process
 alive while the app is in the background; swiping Plezilo away still ends it, and a recording due while the
-app is closed does not start (the scheduled message says so: `liveTv.iptvRecordingScheduled`). iOS/desktop:
+app is closed does not start (the scheduled message says so: `liveTv.iptvRecordingScheduled`). The service holds
+a wake lock from an hour before a recording (an inexact alarm wakes it then) and a Wi-Fi lock while one runs;
+Dart timers stop while the device sleeps, so `_arm` re-checks the clock every 30 s. A running service is
+refreshed in place, never started again. iOS/desktop:
 no change (iOS suspends a backgrounded app; desktop apps keep running).
+
+**Interruptions** (2.96.0): no data for 25 s, a drop or a refusal reconnects with a back-off (a connection counts
+as working after 64 KiB); the recorder gives up after 7 failures only while nothing is recorded. After an exit
+`restore()` carries on in the same file while the programme is on, else lists the part as the recording; `bytes`
+is always the file's length. HLS segments are told apart by sequence number and path (tokens change).
+
+**Multiview** stops every tile while the app is hidden and tunes them again on return; tiles decode sound only
+(no passthrough); a lasting audio-focus loss is asked for again at the next box picked.
 
 ### Reminders
 

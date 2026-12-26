@@ -100,9 +100,18 @@ final _artworkCredentialParam = RegExp(
   caseSensitive: false,
 );
 
+/// Tofa's image token (`/cache/<path>?st=`): the same picture is asked for
+/// with a new one every few minutes.
+final _rotatingImageToken = RegExp(r'(/cache/[^?#]*\?st=)[^&#]+');
+
+/// [url] without the value of a token that changes while the picture does
+/// not, so the cache finds it again.
+String stableArtworkUrl(String url) => url.replaceFirstMapped(_rotatingImageToken, (match) => match[1]!);
+
 /// [url] with every credential value blanked: what the artwork cache records.
 @visibleForTesting
-String redactArtworkUrl(String url) => url.replaceAllMapped(_artworkCredentialParam, (match) => match[1]!);
+String redactArtworkUrl(String url) =>
+    stableArtworkUrl(url).replaceAllMapped(_artworkCredentialParam, (match) => match[1]!);
 
 /// Request header carrying the credentialed URL from
 /// [PlexImageCacheManager.getFileStream] to [_ArtworkCredentialInterceptor].

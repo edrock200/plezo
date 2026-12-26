@@ -105,6 +105,40 @@ void main() {
     },
   );
 
+  test(
+    'a reminder the system showed before Plezilo opened is not repeated; a removed source cancels its own',
+    () async {
+      final store = memoryIptvStore();
+      final now = DateTime.utc(2026, 11, 26, 20, 0);
+      final start = now.millisecondsSinceEpoch ~/ 1000;
+      IptvReminder reminder(String source, int at) =>
+          IptvReminder(sourceId: source, channelId: 'c', start: at, stop: at + 3600, title: source);
+      await store.addReminder(reminder('due', start + 30));
+      await store.addReminder(reminder('gone', start + 7200));
+      await store.addReminder(reminder('stays', start + 7200));
+      final system = _FakeNotifier(schedulesAhead: true);
+      final reminders = IptvReminders(store: store, now: () => now, notifier: system);
+      final dialogs = <IptvReminder>[];
+      reminders.onDue = dialogs.add;
+      await reminders.start();
+      await reminders.tick();
+      expect(dialogs, isEmpty);
+
+      await reminders.removeSource('gone');
+      expect(system.cancelled.single.sourceId, 'gone');
+      expect((await store.reminders()).single.sourceId, 'stays');
+
+      // Notifications not allowed: Plezilo says it itself.
+      system.refuse = true;
+      await store.addReminder(reminder('due', start + 30));
+      await reminders.start();
+      await reminders.tick();
+      expect(dialogs.single.sourceId, 'due');
+      reminders.stop();
+      await store.db.close();
+    },
+  );
+
   test('a notification payload round-trips and ids are stable', () {
     final r = IptvReminder(sourceId: 's1', channelId: 'c1', start: 100, stop: 200, title: 'T', channelName: 'N');
     final back = IptvOsNotifications.payloadToReminder(IptvOsNotifications.reminderPayload(r))!;
@@ -133,6 +167,9 @@ class _FakeNotifier implements IptvReminderNotifier {
     scheduled.add((reminder, at));
     return true;
   }
+
+  @override
+  Future<bool> allowed() async => !refuse;
 
   @override
   Future<void> cancel(IptvReminder reminder) async => cancelled.add(reminder);

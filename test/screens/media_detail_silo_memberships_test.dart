@@ -66,6 +66,9 @@ void main() {
   late List<String> writes;
   late http.Response Function(http.Request) writeAnswer;
 
+  /// What the server holds: the page reads the title again after a press.
+  late Map<String, bool> lists;
+
   setUp(() {
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
@@ -76,6 +79,7 @@ void main() {
     JellyfinApiCache.initialize(db);
     SiloApiCache.initialize(db);
     writes = [];
+    lists = {'watchlist': false, 'favorites': true};
     writeAnswer = (_) => http.Response('', 204);
   });
 
@@ -92,12 +96,14 @@ void main() {
           'type': 'movie',
           'title': 'Heat',
           'overview': 'The full overview.',
-          'user_state': {'played': false, 'in_watchlist': false, 'is_favorite': true},
+          'user_state': {'played': false, 'in_watchlist': lists['watchlist'], 'is_favorite': lists['favorites']},
         });
       }
       if (path.startsWith('/api/v2/watchlist/') || path.startsWith('/api/v2/favorites/')) {
         writes.add('${request.method} $path');
-        return writeAnswer(request);
+        final answer = writeAnswer(request);
+        if (answer.statusCode < 300) lists[path.split('/')[3]] = request.method == 'PUT';
+        return answer;
       }
       return _json({}, 404);
     }),

@@ -1337,6 +1337,13 @@ class MultiServerManager {
         toPersist = live.connection;
         owns = (token) => live.ownsRefreshToken(token) || client.ownsRefreshToken(token);
       }
+      // Another Tofa profile of the same sign-in (Switch profile copies the
+      // pair) must not send the refresh token this rotation retired.
+      for (final other in _jellyfinByCompoundId.values) {
+        if (other is TofaClient && other != client && client.ownsRefreshToken(other.connection.refreshToken)) {
+          other.inheritSession(client);
+        }
+      }
       try {
         await onTofaConnectionUpdated?.call(toPersist, owns);
       } catch (e, st) {

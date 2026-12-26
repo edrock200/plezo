@@ -264,7 +264,7 @@ extension IptvClientLive on IptvClient {
     if (ch.xtreamId != null && api != null) {
       return api.liveUrl(ch.xtreamId!, extension: _connection.xtreamOutput == 'm3u8' ? 'm3u8' : 'ts');
     }
-    return ch.url.isEmpty ? null : ch.url;
+    return ch.url.isEmpty ? null : IptvLoginMask.of(_connection).show(ch.url);
   }
 
   /// The archive address of [ch] from [start] (up to now), or null.
@@ -285,14 +285,17 @@ extension IptvClientLive on IptvClient {
     }
     final live = liveUrlOf(ch);
     if (live == null) return null;
-    return IptvCatchup.build(
+    final source = ch.catchupSource;
+    final url = IptvCatchup.build(
       mode: ch.catchupMode,
       channelUrl: live,
-      source: ch.catchupSource,
+      source: source == null ? null : IptvLoginMask.of(_connection).show(source),
       start: start,
       duration: length,
       now: now,
     );
+    if (url != null) LogRedactionManager.registerStreamUrl(url);
+    return url;
   }
 
   /// What the recorder fetches for [channelId], or null.
@@ -300,11 +303,13 @@ extension IptvClientLive on IptvClient {
     final shown = await _shownChannel(channelId) ?? await _anyChannel(channelId);
     if (shown == null) return null;
     final url = liveUrlOf(shown.channel);
-    return url == null ? null : (url: url, headers: headersOf(shown.channel));
+    if (url == null) return null;
+    LogRedactionManager.registerStreamUrl(url);
+    return (url: url, headers: headersOf(shown.channel));
   }
 
   /// HTTP headers for [ch]'s streams: the source's, then the channel's own.
-  Map<String, String> headersOf(IptvChannel ch) => {...streamHeaders, ...ch.headers};
+  Map<String, String> headersOf(IptvChannel ch) => {..._sourceHeaders, ...ch.headers};
 
   Future<LiveTvPlaybackSession?> _startLive(String channelKey) async {
     final shown = await _shownChannel(channelKey) ?? await _anyChannel(channelKey);
@@ -317,6 +322,7 @@ extension IptvClientLive on IptvClient {
       appLogger.w('[iptv] channel has no address');
       return null;
     }
+    LogRedactionManager.registerStreamUrl(url);
     if (_serverOffset == null && _xtream != null) {
       final account = await storedAccount();
       _serverOffset = account?.serverOffset;

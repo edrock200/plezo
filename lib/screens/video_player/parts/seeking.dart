@@ -1,6 +1,15 @@
 part of '../../video_player_screen.dart';
 
 extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
+  /// Where a relative skip counts from: the playhead, except while a seek is
+  /// reopening the stream. The player still reports the place it left then.
+  Duration _seekOrigin() {
+    if (_reloadSeek case final held? when held.attempt.isCurrent) {
+      if (held.target ?? held.resumePosition case final position?) return position;
+    }
+    return player?.state.position ?? Duration.zero;
+  }
+
   Future<void> _seekPlayback(Duration position) async {
     final currentPlayer = player;
     if (!mounted || _shuttingDown || currentPlayer == null) return;
@@ -88,13 +97,18 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
   /// Reopen the server stream at [target]: within the playing session when
   /// its client re-anchors ([SeekReanchorSupport], Silo's `seek_reanchor`),
   /// else as a fresh start there.
-  Future<MediaReloadOutcome> _reopenStreamAt(Duration target, {required String reason}) {
-    final client = _playbackSession?.reportingClient;
+  Future<MediaReloadOutcome> _reopenStreamAt(Duration target, {required String reason}) async {
+    // Another change of the stream is under way: the reload would be refused,
+    // and a hold taken here could end the session that change relies on.
+    if (_transitionGate.transition != PlaybackTransition.idle) return MediaReloadOutcome.rejected;
+    final playedSession = _playbackSession;
+    final playedRequest = _currentOpenRequest;
+    final client = playedSession?.reportingClient;
     final playSessionId = _playbackPlaySessionId;
     final reanchor = client is SeekReanchorSupport && playSessionId != null;
     if (reanchor) (client as SeekReanchorSupport).holdSessionForSeekReanchor(playSessionId);
     appLogger.d('Reopening the stream at ${target.inSeconds}s (${reanchor ? 're-anchor' : 'fresh start'}): $reason');
-    return _reloadMediaInPlace(
+    final outcome = await _reloadMediaInPlace(
       metadata: _currentMetadata,
       resumePosition: target,
       preserveCurrentTrackSelection: true,
@@ -102,6 +116,15 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
       seekReanchor: reanchor,
       reason: reason,
     );
+    if (outcome == MediaReloadOutcome.failed || outcome == MediaReloadOutcome.rejected) {
+      if (reanchor) (client as SeekReanchorSupport).releaseSeekReanchorHold(playSessionId);
+      // The server may have ended the old stream before it refused the new one.
+      final restart = outcome == MediaReloadOutcome.failed && playedSession != null
+          ? _requestAfterRefusedSwitch(playedSession, playedRequest, at: target)
+          : null;
+      if (restart != null) unawaited(_reopenAfterFailure(restart));
+    }
+    return outcome;
   }
 
   /// The furthest position the open stream is known to hold: the playhead or

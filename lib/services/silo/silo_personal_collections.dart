@@ -1,3 +1,4 @@
+import '../../exceptions/media_server_exceptions.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/media_server_http_client.dart';
 import 'silo_api.dart';
@@ -77,7 +78,15 @@ class SiloPersonalCollections {
     if (const {404, 405, 501}.contains(response.statusCode)) return false;
     throwIfHttpError(response);
     final data = response.data;
-    return data is Map && data['contains_item'] == true;
+    if (data is! Map) return false;
+    if (data['allowed'] == false || (data['state'] ?? 'available') != 'available') {
+      throw MediaServerHttpException(
+        type: MediaServerHttpErrorType.unknown,
+        statusCode: 403,
+        message: 'Silo collections are unavailable to this profile',
+      );
+    }
+    return data['contains_item'] == true;
   }
 
   /// The collections holding [contentId] by the title's own list, for a

@@ -55,6 +55,31 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => LocaleSettings.setLocaleSync(AppLocale.en));
 
+  test('a later read of the server replaces a press it had taken; an earlier one does not', () async {
+    final answers = <Completer<void>>[];
+    final store = SiloMembershipStore(
+      serverId: 'srv-1',
+      write: (_, _, _) => (answers..add(Completer<void>())).last.future,
+    );
+    final movie = _movie();
+    final before = DateTime.now().subtract(const Duration(seconds: 5));
+    bool? off(String id) => id == movie.id ? false : null;
+    DateTime later() => DateTime.now().add(const Duration(seconds: 1));
+
+    final press = store.toggle(movie, SiloMembership.watchlist);
+    store.noteServerState(SiloMembership.watchlist, later(), off);
+    expect(store.isMember(movie, SiloMembership.watchlist), isTrue, reason: 'the write is on its way');
+    answers.single.complete();
+    await press;
+    store.noteServerState(SiloMembership.watchlist, before, off);
+    expect(store.isMember(movie, SiloMembership.watchlist), isTrue, reason: 'read before the press landed');
+    store.noteServerState(SiloMembership.favorite, later(), off);
+    expect(store.isMember(movie, SiloMembership.watchlist), isTrue, reason: 'another list');
+    store.noteServerState(SiloMembership.watchlist, later(), off);
+    expect(store.isMember(movie, SiloMembership.watchlist), isFalse, reason: 'removed on another device');
+    store.dispose();
+  });
+
   group('SiloClient membership writes', () {
     late List<http.Request> requests;
     late http.Response Function(http.Request) answer;

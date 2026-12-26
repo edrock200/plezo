@@ -19,6 +19,11 @@ class LogRedactionManager {
   static final Set<String> _urls = <String>{};
   static final Set<String> _customValues = <String>{};
 
+  /// Addresses of IPTV streams: one per channel opened, so zapping must not
+  /// push out anything registered elsewhere.
+  static const int _maxStreamUrls = 24;
+  static final Set<String> _streamUrls = <String>{};
+
   static final RegExp _ipv4Pattern = RegExp(r'\b(\d{1,3})([.-])(\d{1,3})\2(\d{1,3})\2(\d{1,3})\b');
   static final RegExp _ipv4HostPattern = RegExp(r'^\d{1,3}([.-]\d{1,3}){3}$');
 
@@ -142,12 +147,26 @@ class LogRedactionManager {
     _rebuildCombinedPattern();
   }
 
+  /// Register the address of a stream about to be opened (it often carries a
+  /// login, and a player prints the address it cannot open).
+  static void registerStreamUrl(String? url) {
+    final normalized = _normalize(url);
+    if (normalized == null) return;
+    final escaped = normalized.replaceAll(':', r'\:');
+    for (final value in {normalized, escaped}) {
+      _streamUrls.remove(value);
+      _addWithLimit(_streamUrls, value, _maxStreamUrls);
+    }
+    _rebuildCombinedPattern();
+  }
+
   /// Reset any tracked sensitive values (e.g., on logout).
   static void clearTrackedValues() {
     _tokens.clear();
     _rotatingTokens.clear();
     _urls.clear();
     _customValues.clear();
+    _streamUrls.clear();
     _combinedPattern = null;
   }
 
@@ -162,7 +181,7 @@ class LogRedactionManager {
       redacted = redacted.replaceAllMapped(_combinedPattern!, (match) {
         final value = match.group(0)!;
         if (_tokens.contains(value) || _rotatingTokens.contains(value)) return '[REDACTED_TOKEN]';
-        if (_urls.contains(value)) return '[REDACTED_URL]';
+        if (_urls.contains(value) || _streamUrls.contains(value)) return '[REDACTED_URL]';
         return '[REDACTED]';
       });
     }
@@ -429,6 +448,7 @@ class LogRedactionManager {
       ..._rotatingTokens.map(RegExp.escape),
       ..._urls.map(RegExp.escape),
       ..._customValues.map(RegExp.escape),
+      ..._streamUrls.map(RegExp.escape),
     ];
 
     if (allLiterals.isEmpty) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../media/media_item.dart';
 import '../media/media_server_client.dart';
 import 'playback_initialization_types.dart';
@@ -22,6 +24,15 @@ class PlaybackContext {
     this.reportingClient,
     this.streamHeaders,
   });
+
+  /// The player will not open this playback: end the session the server
+  /// keeps for it.
+  void drop() {
+    final id = result.playSessionId;
+    if (reportingClient case final UnplayedSessionClient client when id != null) {
+      unawaited(client.dropUnplayedSession(id));
+    }
+  }
 
   bool get usesLocalMedia => sourceKind == PlaybackSourceKind.localFile;
   bool get shouldQueueOnReportFailure => reportingMode == PlaybackReportingMode.onlineWithOfflineFallback;

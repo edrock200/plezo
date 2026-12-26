@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show ApplyInterceptor, QueryExecutor, QueryInt
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/services/silo/silo_api_cache.dart';
+import 'package:plezy/services/tofa/tofa_api_cache.dart';
 import 'package:path/path.dart' as p;
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -583,6 +584,50 @@ void main() {
       expect(all.items.values.single.title, 'Cached for p-kids');
       expect(item?.title, 'Cached for p-kids');
     });
+
+    for (final kind in ['silo', 'tofa']) {
+      test('$kind downloads read the account that is switched on, else the one switched off', () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        PlexApiCache.initialize(db);
+        JellyfinApiCache.initialize(db);
+        SiloApiCache.initialize(db);
+        TofaApiCache.initialize(db);
+        addTearDown(db.close);
+        Future<void> connection(String id, {required bool enabled}) => db
+            .into(db.connections)
+            .insertOnConflictUpdate(
+              ConnectionsCompanion.insert(
+                id: id,
+                kind: kind,
+                displayName: id,
+                configJson: jsonEncode({if (!enabled) 'enabled': false}),
+                createdAt: 0,
+              ),
+            );
+        await connection('srv/1/a', enabled: false);
+        await connection('srv/2/b', enabled: true);
+        for (final (id, isDefault) in [('srv/1/a', true), ('srv/2/b', false)]) {
+          await db
+              .into(db.profileConnections)
+              .insert(
+                ProfileConnectionsCompanion.insert(
+                  profileId: 'profile-a',
+                  connectionId: id,
+                  userIdentifier: '1',
+                  isDefault: Value(isDefault),
+                ),
+              );
+        }
+        final manager = DownloadManagerService(
+          database: db,
+          storageService: DownloadStorageService.instance,
+          clientResolver: (_, {clientScopeId}) => null,
+        );
+        expect(await manager.profileClientScopeIdForServer(ServerId('srv'), 'profile-a'), 'srv/2/b');
+        await connection('srv/2/b', enabled: false);
+        expect(await manager.profileClientScopeIdForServer(ServerId('srv'), 'profile-a'), 'srv/1/a');
+      });
+    }
 
     test('cold Plex hydration finds a server inside its persisted account configuration', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());

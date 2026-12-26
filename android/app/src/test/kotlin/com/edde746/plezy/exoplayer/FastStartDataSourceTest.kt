@@ -21,13 +21,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class FastStartDataSourceTest {
-  private fun tuning(parkMs: Long) = FastStartDataSource.Tuning(
+  private fun tuning(parkMs: Long, startBytes: Long = Long.MAX_VALUE) = FastStartDataSource.Tuning(
     tailBytes = 1_000,
     minFileBytes = 10_000,
     splitFrom = 4_000,
     largestIndex = 30_000,
     pieceBytes = 2_000,
     rewindBytes = 3_000,
+    startBytes = startBytes,
     parkMs = parkMs,
     stallMs = 500
   )
@@ -313,6 +314,20 @@ class FastStartDataSourceTest {
       close()
     }
     server.awaitOpen(0)
+  }
+
+  @Test
+  fun aFilmThatPlaysOnFromTheStartIsNoLongerStarting() {
+    val server = Server(bytes(50_000))
+    val subject = FastStartDataSource({ server.source() }, tuning(1_000, startBytes = 20_000)) { true }
+    subject.open(spec(0))
+    assertArrayEquals(server.slice(0, 40_000), subject.take(40_000))
+    subject.close()
+    server.awaitOpen(0)
+    subject.open(spec(39_000))
+    assertArrayEquals(server.slice(39_000, 5_000), subject.take(5_000))
+    subject.close()
+    assertTrue(server.requests.toString(), "39000-" in server.requests)
   }
 
   @Test

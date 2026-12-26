@@ -119,7 +119,8 @@ class SiloClient
         MembershipListsClient,
         PlaybackSessionRestartGuard,
         SeekReanchorSupport,
-        SourceTrackPickClient {
+        SourceTrackPickClient,
+        UnplayedSessionClient {
   SiloClient._({required this._connection, required this._api});
 
   /// How long a session held for a seek's reload waits for its
@@ -1062,22 +1063,34 @@ class SiloClient
     final pending = fresh ? null : _detailFetches[key];
     if (pending != null) return pending;
     final query = {'image_size': 'large', 'library_id': ?libraryId};
-    final future = _cachedGet('/api/v2/catalog/items/${_seg(id)}', query: query).then((data) {
-      _detailRows.remove(key);
-      if (data != null) {
-        _detailRows[key] = (fetchedAt: DateTime.now(), data: data);
-        while (_detailRows.length > _maxDetailRows) {
-          _detailRows.remove(_detailRows.keys.first);
-        }
-        if (libraryId != null) {
-          _libraryScopes.recordFiles(id, libraryId, SiloLibraryScope.fileIdsOf(data));
-          // A series' next-up episode is read next; it follows the series.
-          final playId = data['play_content_id']?.toString();
-          if (playId != null && playId != id) _libraryScopes.join(id, [playId]);
-        }
-      }
-      return data;
-    });
+    final readAt = DateTime.now();
+    var saved = isOfflineMode;
+    final future = _cachedGet('/api/v2/catalog/items/${_seg(id)}', query: query, onCacheFallback: () => saved = true)
+        .then((data) {
+          if (data?['user_state'] case final Map userState when !saved) {
+            for (final kind in SiloMembership.values) {
+              memberships.noteServerState(
+                kind,
+                readAt,
+                (item) => item == id ? userState[kind.userStateField] == true : null,
+              );
+            }
+          }
+          _detailRows.remove(key);
+          if (data != null) {
+            _detailRows[key] = (fetchedAt: DateTime.now(), data: data);
+            while (_detailRows.length > _maxDetailRows) {
+              _detailRows.remove(_detailRows.keys.first);
+            }
+            if (libraryId != null) {
+              _libraryScopes.recordFiles(id, libraryId, SiloLibraryScope.fileIdsOf(data));
+              // A series' next-up episode is read next; it follows the series.
+              final playId = data['play_content_id']?.toString();
+              if (playId != null && playId != id) _libraryScopes.join(id, [playId]);
+            }
+          }
+          return data;
+        });
     _detailFetches[key] = future;
     return future.whenComplete(() {
       if (identical(_detailFetches[key], future)) _detailFetches.remove(key);

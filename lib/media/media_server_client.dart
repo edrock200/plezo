@@ -1013,6 +1013,15 @@ extension MediaServerClientLiveTv on MediaServerClient {
   LiveTvDvrSupport? get liveTvDvr => capabilities.liveTvDvr ? liveTv.dvr : null;
 }
 
+/// Optional capability for clients whose server keeps a session for every
+/// playback it was asked to prepare.
+abstract interface class UnplayedSessionClient {
+  /// Ends [playSessionId], which the player asked for and then never opened
+  /// (it was left, or a newer choice replaced it). Reports no position and
+  /// never throws.
+  Future<void> dropUnplayedSession(String playSessionId);
+}
+
 /// Optional capability for clients whose server can end a playback session
 /// for good while the player cannot hear of it (Silo: an administrator's stop
 /// or a session left paused past the server's limit). Every way the video

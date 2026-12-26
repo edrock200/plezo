@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -245,6 +246,10 @@ class IptvSyncService {
   final Map<String, IptvConnection> _sources = {};
   final Map<String, ValueNotifier<IptvSourceSyncStatus>> _status = {};
   final Map<String, Future<void>> _running = {};
+  final Map<String, _RefreshRequest> _requests = {};
+
+  /// At most one per source: what was asked for while a refresh ran.
+  final Map<String, _RefreshRequest> _followUps = {};
   Future<void> _queue = Future<void>.value();
   Timer? _timer;
 
@@ -278,6 +283,7 @@ class IptvSyncService {
   /// Stop watching (the source was switched off or removed).
   void unwatch(String sourceId) {
     _sources.remove(sourceId);
+    _followUps.remove(sourceId);
     if (_sources.isEmpty) {
       _timer?.cancel();
       _timer = null;
@@ -310,13 +316,11 @@ class IptvSyncService {
     final epg = await store.syncRecord(sourceId, IptvSyncWorker.epgKind);
     final now = DateTime.now();
     bool stale(IptvSyncRecord r, int hours) {
+      // Don't hammer a failing source: retry a failure after 30 minutes.
+      final attempt = r.lastAttempt;
+      if (attempt != null && now.difference(attempt) <= const Duration(minutes: 30)) return false;
       final last = r.lastSuccess;
-      if (last == null) {
-        // Don't hammer a failing source: retry a failure after 30 minutes.
-        final attempt = r.lastAttempt;
-        return attempt == null || now.difference(attempt) > const Duration(minutes: 30);
-      }
-      return now.difference(last) > Duration(hours: hours.clamp(1, 24 * 14));
+      return last == null || now.difference(last) > Duration(hours: hours.clamp(1, 24 * 14));
     }
 
     final needPlaylist = stale(playlist, c.playlistRefreshHours);
@@ -330,7 +334,8 @@ class IptvSyncService {
   }
 
   /// Refresh now (the user asked, or [check] found it stale). Shares a running
-  /// refresh of the same source.
+  /// refresh of the same source when it covers this one; otherwise (settings
+  /// edited meanwhile) one more follows it.
   /// [vod] (default: with the playlist) also reads Xtream movies and series,
   /// after the guide.
   Future<void> refresh(
@@ -343,11 +348,42 @@ class IptvSyncService {
     final c = connection ?? _sources[sourceId];
     if (c == null) return Future<void>.value();
     final running = _running[sourceId];
-    if (running != null) return running;
-    final job = _queue.then((_) => _run(c, playlist: playlist, epg: epg, vod: vod ?? playlist));
+    final request = _RefreshRequest(c, playlist: playlist, epg: epg, vod: vod ?? playlist);
+    if (running != null) {
+      if (_requests[sourceId]?.covers(request) ?? false) return running;
+      final waiting = _followUps[sourceId];
+      if (waiting != null) {
+        waiting.add(request);
+        return waiting.done.future;
+      }
+      _followUps[sourceId] = request;
+      unawaited(running.catchError((_) {}).then((_) => _runFollowUp(sourceId, request)));
+      return request.done.future;
+    }
+    _requests[sourceId] = request;
+    final job = _queue.then((_) => _run(c, playlist: playlist, epg: epg, vod: request.vod));
     _queue = job.catchError((_) {});
     _running[sourceId] = job;
     return job.whenComplete(() => _running.remove(sourceId));
+  }
+
+  Future<void> _runFollowUp(String sourceId, _RefreshRequest request) async {
+    // Removed or switched off meanwhile: [unwatch] dropped it.
+    if (identical(_followUps[sourceId], request)) {
+      _followUps.remove(sourceId);
+      try {
+        await refresh(
+          sourceId,
+          playlist: request.playlist,
+          epg: request.epg,
+          vod: request.vod,
+          connection: request.connection,
+        );
+      } catch (e) {
+        appLogger.w('[iptv] refresh failed (${e.runtimeType})');
+      }
+    }
+    request.done.complete();
   }
 
   bool isRunning(String sourceId) => _running.containsKey(sourceId);
@@ -426,5 +462,28 @@ class IptvSyncService {
     _markerChecks.remove(sourceId);
     _skipThisRun.remove(sourceId);
     _status.remove(sourceId)?.dispose();
+  }
+}
+
+class _RefreshRequest {
+  _RefreshRequest(this.connection, {required this.playlist, required this.epg, required this.vod});
+
+  IptvConnection connection;
+  bool playlist;
+  bool epg;
+  bool vod;
+  final Completer<void> done = Completer<void>();
+
+  bool covers(_RefreshRequest other) =>
+      (playlist || !other.playlist) &&
+      (epg || !other.epg) &&
+      (vod || !other.vod) &&
+      jsonEncode(connection.toConfigJson()) == jsonEncode(other.connection.toConfigJson());
+
+  void add(_RefreshRequest other) {
+    connection = other.connection;
+    playlist |= other.playlist;
+    epg |= other.epg;
+    vod |= other.vod;
   }
 }

@@ -74,6 +74,7 @@ class MultiviewController extends ChangeNotifier {
   MultiviewLayout _layout;
   int _focused = 0;
   bool _closed = false;
+  bool _suspended = false;
 
   MultiviewLayout get layout => _layout;
   List<MultiviewTile> get tiles => List.unmodifiable(_tiles.take(_layout.tiles));
@@ -120,6 +121,27 @@ class MultiviewController extends ChangeNotifier {
       for (var i = 0; i < _layout.tiles; i++)
         if (_tiles[i].channel != null) _play(i),
     ]);
+  }
+
+  /// The app left the screen: stop every tile, so nothing sounds unseen and
+  /// the provider's connections are free. [resume] tunes them again.
+  Future<void> suspend() async {
+    if (_suspended || _closed) return;
+    _suspended = true;
+    appLogger.i('[iptv] multiview stopped while the app is hidden');
+    await Future.wait([
+      for (final tile in _tiles) _release(tile).then((_) => tile.status = tile.channel == null ? .empty : .loading),
+    ]);
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> resume() async {
+    if (!_suspended || _closed) return;
+    _suspended = false;
+    for (final tile in _tiles) {
+      tile._failures = 0;
+    }
+    await start();
   }
 
   /// Move focus (and the sound) to [index].
@@ -177,7 +199,7 @@ class MultiviewController extends ChangeNotifier {
   Future<void> _play(int index) async {
     final tile = _tiles[index];
     final channel = tile.channel;
-    if (channel == null || _closed) return;
+    if (channel == null || _closed || _suspended) return;
     tile._retry?.cancel();
     final generation = ++tile._generation;
     tile.status = tile._failures > 0 ? MultiviewTileStatus.reconnecting : MultiviewTileStatus.loading;

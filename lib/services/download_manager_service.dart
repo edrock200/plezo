@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_initializing_formals
 
 import 'dart:async';
+import 'dart:convert';
 import '../media/ids.dart';
 import 'dart:io';
 import 'package:background_downloader/background_downloader.dart';
@@ -8,6 +9,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:path/path.dart' as path;
 import 'package:plezy/utils/media_server_http_client.dart';
+import '../connection/connection.dart';
 import '../exceptions/media_server_exceptions.dart';
 import '../database/app_database.dart';
 import '../database/download_operations.dart';
@@ -588,10 +590,9 @@ class DownloadManagerService {
   }
 
   Future<String?> _profileScopeIdForBackend(MediaBackend backend, ServerId serverId, String activeProfileId) async {
-    if (backend == MediaBackend.tofa) return activeClientScopeIdForServer(serverId);
-    if (backend == MediaBackend.silo) {
-      // A Silo cache is keyed by the connection id (`server/user/profile`).
-      return await _siloProfileScopeId(serverId, activeProfileId) ?? activeClientScopeIdForServer(serverId);
+    if (backend == MediaBackend.silo || backend == MediaBackend.tofa) {
+      // Their caches are keyed by the connection id (`server/user/profile`).
+      return await _accountProfileScopeId(backend, serverId, activeProfileId) ?? activeClientScopeIdForServer(serverId);
     }
     if (backend.usesMediaBrowserApi) {
       final persisted = await JellyfinCacheResolver(_database).findProfileScopeId(serverId, activeProfileId);
@@ -715,10 +716,11 @@ class DownloadManagerService {
     }
   }
 
-  /// The Silo connection [profileId] has bound for [serverId], in the order
-  /// of [sortedBySiloBindingPreference] (as browsing binds it): its id is the
-  /// Silo cache namespace.
-  Future<String?> _siloProfileScopeId(ServerId serverId, String profileId) async {
+  /// The Silo or Tofa connection [profileId] has bound for [serverId], in the
+  /// order of [sortedBySiloBindingPreference] (as browsing binds it): its id
+  /// is the cache namespace. A connection that is switched off counts only
+  /// when no other is left, so its downloads stay listed.
+  Future<String?> _accountProfileScopeId(MediaBackend backend, ServerId serverId, String profileId) async {
     final rows = await (_database.select(
       _database.profileConnections,
     )..where((t) => t.profileId.equals(profileId))).get();
@@ -729,18 +731,32 @@ class DownloadManagerService {
       connectionId: (row) => row.connectionId,
     );
     final prefix = '$serverId/';
-    final siloIds = {
-      for (final row in await _siloConnectionRows())
-        if (row.id.startsWith(prefix)) row.id,
+    final enabledById = {
+      for (final row in await _accountConnectionRows())
+        if (row.kind == backend.id && row.id.startsWith(prefix)) row.id: _isRowEnabled(row),
     };
+    String? switchedOff;
     for (final binding in bindings) {
-      if (siloIds.contains(binding.connectionId)) return binding.connectionId;
+      final enabled = enabledById[binding.connectionId];
+      if (enabled == true) return binding.connectionId;
+      if (enabled == false) switchedOff ??= binding.connectionId;
     }
-    return null;
+    return switchedOff;
   }
 
-  Future<List<ConnectionRow>> _siloConnectionRows() =>
-      (_database.select(_database.connections)..where((t) => t.kind.equals(MediaBackend.silo.id))).get();
+  /// The enable switch is not a secret, so the stored config holds it as is.
+  static bool _isRowEnabled(ConnectionRow row) {
+    try {
+      final config = jsonDecode(row.configJson);
+      return config is! Map || config[Connection.enabledKey] != false;
+    } on FormatException {
+      return true;
+    }
+  }
+
+  Future<List<ConnectionRow>> _accountConnectionRows() => (_database.select(
+    _database.connections,
+  )..where((t) => t.kind.isIn([MediaBackend.silo.id, MediaBackend.tofa.id]))).get();
 
   /// Resolve which backend the cache row for [serverId] uses. Reads the
   /// `Connections` table directly so the lookup works even when the server
@@ -753,10 +769,14 @@ class DownloadManagerService {
     // Prefer a live client — `MediaServerClient.backend` is in memory.
     final live = _getClient(serverId);
     if (live != null) return live.backend;
-    // Silo connection ids are `server/user/profile`; the MediaBrowser
-    // resolver below only knows Jellyfin and Emby rows.
-    final siloPrefix = '$serverId/';
-    if ((await _siloConnectionRows()).any((row) => row.id.startsWith(siloPrefix))) return MediaBackend.silo;
+    // Silo and Tofa connection ids are `server/user/profile`; the
+    // MediaBrowser resolver below only knows Jellyfin and Emby rows.
+    final accountPrefix = '$serverId/';
+    for (final row in await _accountConnectionRows()) {
+      if (row.id.startsWith(accountPrefix)) {
+        return row.kind == MediaBackend.tofa.id ? MediaBackend.tofa : MediaBackend.silo;
+      }
+    }
     final row = await JellyfinCacheResolver(_database).findConnection(serverId);
     if (row == null) return null;
     // Keep the persisted discriminator intact even though both MediaBrowser

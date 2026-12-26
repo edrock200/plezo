@@ -61,6 +61,11 @@ class IptvReminders {
     // system that dropped its alarms.
     for (final r in await _store.reminders()) {
       await _scheduleWithSystem(r);
+      // Shown by the system just before Plezilo opened (perhaps by a tap on it).
+      final n = notifier;
+      if (n != null && n.schedulesAhead && r.start - lead.inSeconds <= now && await n.allowed()) {
+        _withSystem.add(keyOf(r.sourceId, r.channelId, r.start));
+      }
     }
     _timer ??= Timer.periodic(const Duration(seconds: 20), (_) => unawaited(tick()));
     changes.value++;
@@ -95,6 +100,13 @@ class IptvReminders {
     await _store.removeReminder(sourceId, channelId, start);
     _keys.remove(keyOf(sourceId, channelId, start));
     changes.value++;
+  }
+
+  /// Drop every reminder of a removed source, also those the system holds.
+  Future<void> removeSource(String sourceId) async {
+    for (final r in await _store.reminders(sourceId: sourceId)) {
+      await remove(r.sourceId, r.channelId, r.start);
+    }
   }
 
   /// Fire every reminder within [lead] of its start.

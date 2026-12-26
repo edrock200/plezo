@@ -116,6 +116,32 @@ void main() {
       expect(await store.meta(source.id, IptvSyncService.holdUntilKey), isNull);
     });
 
+    test('settings edited during a refresh are read by one that follows', () async {
+      final sync = service();
+      final old = m3uSource('http://old.example');
+      final edited = m3uSource(server.base);
+      final running = sync.refresh(old.id, connection: old, epg: false);
+      final again = sync.refresh(old.id, connection: old, epg: false);
+      final followed = sync.refresh(old.id, connection: edited, epg: false);
+      await Future.wait([running, again]);
+      await followed;
+      expect(await store.channelCount(old.id), greaterThan(0));
+      expect(server.requests.where((r) => '$r'.contains('playlist.m3u')), hasLength(2));
+      expect(sync.isRunning(old.id), isFalse);
+    });
+
+    test('a source that fails after it worked is not tried again at once', () async {
+      final source = m3uSource(server.base);
+      await store.recordSync(source.id, IptvSyncWorker.playlistKind, ok: true, count: 1);
+      await store.recordSync(source.id, IptvSyncWorker.epgKind, ok: true, count: 1);
+      final past = DateTime.now().subtract(const Duration(days: 9)).millisecondsSinceEpoch;
+      await store.db.customStatement('UPDATE sync_state SET last_success = ?', [past]);
+      final sync = service();
+      sync.watch(source);
+      await sync.check(source.id);
+      expect(server.requests, isEmpty);
+    });
+
     test('a refresh that fails normally clears its marker', () async {
       server.failEverything = true;
       final source = m3uSource(server.base);

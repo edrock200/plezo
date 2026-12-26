@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/models/livetv_channel.dart';
@@ -17,6 +19,7 @@ import 'package:plezy/services/iptv/iptv_sync_worker.dart';
 import 'package:plezy/services/iptv/m3u_parser.dart';
 import 'package:plezy/services/iptv/xtream_api.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
+import 'package:plezy/utils/log_redaction_manager.dart';
 
 import 'fake_iptv_server.dart';
 import 'iptv_test_helpers.dart';
@@ -99,6 +102,106 @@ void main() {
       worker.close();
     });
 
+    test('one failing guide of several keeps what it gave before', () async {
+      final source = m3uSource(server.base, epgUrls: ['http://extra.example/epg.xml']);
+      var extraWorks = true;
+      String time(DateTime t) => FakeIptvServer.xmltvTime(t);
+      final worker = IptvSyncWorker(
+        store: store,
+        now: () => server.now,
+        client: MockClient((request) async {
+          if (request.url.host == 'extra.example') {
+            if (!extraWorks) return http.Response('', 500);
+            return http.Response(
+              '<tv><channel id="own"><display-name>Own</display-name></channel>'
+              '<programme start="${time(server.now)}" stop="${time(server.now.add(const Duration(hours: 1)))}" '
+              'channel="own"><title>Extra show</title></programme></tv>',
+              200,
+            );
+          }
+          final answer = server.respond(request.url);
+          return http.Response.bytes(answer.body, answer.status);
+        }),
+      );
+      server.extraM3u = '#EXTINF:-1 tvg-id="own",Own\n${server.base}/stream/own.ts\n';
+      await worker.importPlaylist(source);
+      expect(await worker.importEpg(source), 145);
+      extraWorks = false;
+      expect(await worker.importEpg(source), 145, reason: 'the guide that answered is replaced, the other kept');
+      extraWorks = true;
+      expect(await worker.importEpg(source), 145);
+      worker.close();
+    });
+
+    test('a playlist that breaks off half way is reported', () async {
+      final source = m3uSource(server.base);
+      final worker = IptvSyncWorker(
+        store: store,
+        client: MockClient.streaming(
+          (_, _) async => http.StreamedResponse(Stream.error(http.ClientException('closed')), 200),
+        ),
+      );
+      await expectLater(worker.importPlaylist(source), throwsA(isA<IptvSyncException>()));
+      expect(
+        (await store.syncRecord(source.id, IptvSyncWorker.playlistKind)).error,
+        'connection failed (ClientException)',
+      );
+      worker.close();
+    });
+
+    test('the login of a get.php playlist is neither stored in the database nor logged', () async {
+      IptvConnection source(String user, String password) => IptvConnection.fromConfigJson(
+        id: 'get-php',
+        json: {
+          ...m3uSource('http://tv.example').toConfigJson(),
+          'm3uUrl': 'http://tv.example/get.php?username=$user&password=$password&type=m3u_plus',
+          'm3uMoviesAsVod': true,
+        },
+        createdAt: DateTime(2026),
+      );
+      final first = source('viewer77', 'hush4433');
+      final worker = IptvSyncWorker(
+        store: store,
+        client: MockClient(
+          (_) async => http.Response(
+            '#EXTM3U url-tvg="http://tv.example/xmltv.php?username=viewer77&password=hush4433"\n'
+            '#EXTINF:-1 tvg-id="a" catchup="default" catchup-days="2" '
+            'catchup-source="http://tv.example/timeshift/viewer77/hush4433/60/{utc}/5.ts",A\n'
+            'http://tv.example/live/viewer77/hush4433/5.ts\n'
+            '#EXTINF:-1 group-title="Films",Film\nhttp://tv.example/movie/viewer77/hush4433/9.mkv\n',
+            200,
+          ),
+        ),
+      );
+      await worker.importPlaylist(first);
+      for (final table in ['channels', 'vod', 'source_meta']) {
+        final rows = await store.db.customSelect('SELECT * FROM $table').get();
+        expect(rows, isNotEmpty);
+        expect('${rows.map((r) => r.data)}', isNot(anyOf(contains('hush4433'), contains('viewer77'))), reason: table);
+      }
+      expect(await worker.guideUrls(first), ['http://tv.example/xmltv.php?username=viewer77&password=hush4433']);
+      worker.close();
+
+      final client = IptvClient(first, store: store, now: () => server.now);
+      final channel = (await client.liveTv.fetchChannels()).single;
+      expect((await client.recordingTarget(channel.key))!.url, 'http://tv.example/live/viewer77/hush4433/5.ts');
+      final row = (await store.channel(first.id, channel.key))!;
+      expect(
+        client.catchupUrlOf(row, server.now.subtract(const Duration(hours: 1))),
+        startsWith('http://tv.example/timeshift/viewer77/hush4433/60/'),
+      );
+      final film = (await client.fetchLibraryPagedContent('movies', query: const LibraryQuery())).items.single;
+      expect(await client.streamUrlFor(film), 'http://tv.example/movie/viewer77/hush4433/9.mkv');
+      expect(
+        LogRedactionManager.redact('Cannot open http://tv.example/live/viewer77/hush4433/5.ts'),
+        isNot(anyOf(contains('hush4433'), contains('viewer77'))),
+      );
+
+      // A new password works at once, before the playlist is read again.
+      client.updateConnection(source('viewer77', 'other'));
+      expect((await client.recordingTarget(channel.key))!.url, 'http://tv.example/live/viewer77/other/5.ts');
+    });
+
     test('matches by normalised name when tvg-id is missing, and honours a manual mapping', () async {
       final source = m3uSource(server.base);
       final worker = IptvSyncWorker(store: store, now: () => server.now);
@@ -162,6 +265,12 @@ void main() {
       );
       expect(init.videoUrl, '${server.base}/files/arrival.mkv');
       expect(client.streamHeaders['Referer'], 'https://ref.example/');
+      final live = (await client.liveTv.fetchChannels()).first;
+      expect(
+        (await client.recordingTarget(live.key))!.headers,
+        isNot(contains('Referer')),
+        reason: "a movie's headers are not sent for a channel",
+      );
 
       // Turning it off again clears the library on the next refresh.
       final off = source.copyWith(m3uMoviesAsVod: false);
@@ -418,6 +527,24 @@ void main() {
       );
       expect(drama.items.map((i) => i.title), ['Movie 4 (2014)', 'Movie 3 (2013)']);
       expect(drama.items.first.year, 2014);
+      await client.markWatched(drama.items.first);
+      Future<LibraryPage<MediaItem>> unwatched(int offset) => client.fetchLibraryPagedContent(
+        'movies',
+        query: LibraryQuery(
+          offset: offset,
+          limit: 2,
+          filters: const [
+            LibraryFilter(field: MediaFilterField.unwatched, values: ['1']),
+          ],
+        ),
+      );
+      final pages = [await unwatched(0), await unwatched(2)];
+      expect(pages.map((p) => p.totalCount), [3, 3]);
+      expect({for (final p in pages) ...p.items.map((i) => i.id)}, hasLength(3));
+      Future<Iterable<String>> filters(String id) async =>
+          (await client.fetchLibraryFiltersWithValues(id)).filters.map((f) => f.filter);
+      expect(await filters('movies'), contains(MediaFilterField.unwatched));
+      expect(await filters('series'), isNot(contains(MediaFilterField.unwatched)));
       final found = await client.searchItems('series');
       expect(found.single.kind, MediaKind.show);
     });

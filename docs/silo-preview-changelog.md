@@ -4,6 +4,38 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+This preview comes from a full check of the app: mostly fixes for things that could go wrong.
+
+- **IPTV recordings are much harder to lose:**
+  - If Plezilo closes or restarts while recording, the part already recorded is kept and listed. When the programme is still on, recording carries on in the same file. Recordings cut off this way in earlier versions show up again too.
+  - A provider that stalls or drops for a while no longer ends the recording. Plezilo keeps trying until the programme is over.
+  - On Android, long recordings are no longer cut off after 6 hours in the background, and the device stays awake for a recording that is due.
+- **IPTV: watching 2 or 4 channels:**
+  - Leaving the app stops the channels, and coming back starts them again. Before, the sound could play on.
+  - Sound comes back when you pick a box after another app had taken it.
+  - Only the box you are on sends sound to a receiver.
+- **IPTV: opening the channel list with Left** no longer closes it again when you let go of the button.
+- **IPTV guide:**
+  - When one of several guides cannot be read, its channels keep the programmes they had.
+  - Rows filled from your provider stay filled after the guide is refreshed.
+- **IPTV sources:**
+  - A setting you change while a source is being refreshed now takes effect. Before, it waited for the next refresh.
+  - The login inside a playlist address is no longer stored with every channel, and is hidden in the logs. *(Channels already on your device are cleaned up at the next playlist refresh.)*
+  - Leaving the *Add IPTV Source* screen early no longer leaves channels behind that nothing would remove.
+  - When you pick a playlist file and then type an address, the address is used.
+- **IPTV movies:** the *Unwatched* filter shows every unwatched movie, with the right count.
+- **IPTV reminders** are not shown twice when you open Plezilo from one, and removing a source cancels its reminders.
+- **Silo: subtitles come back on the next episode** after you watched a live AI translation.
+- **Skips add up correctly while the player is still jumping:** skipping again right after a long jump now counts from where you jumped to. *(every server type)*
+- **Silo: a jump the server refuses no longer leaves playback stuck.** The video starts again at the place you asked for.
+- **Silo audiobooks:** your place is kept correctly when it is sent later, and the sleep timer list opens on the right row with the remote.
+- **Silo: collections you may not change say so** instead of showing an empty list.
+- **Tofa: several profiles with one sign-in no longer sign each other out.**
+- **Tofa: posters load once.** They were fetched again every few minutes.
+- **Downloads of a switched-off Silo account, and of Tofa,** are matched to the right account.
+- **Watchlist and Favorites follow your other devices:** a title you removed elsewhere no longer stays marked in Plezilo until a restart. *(Silo and Tofa)*
+- **Fewer leftovers on your server:** leaving a video while it is still loading now ends its session (Silo and Tofa), and leaving the Silo sign-in screen early signs that session out.
+
 ## silo-preview-2.95.0
 
 Released 2026-12-25. Android and Windows.

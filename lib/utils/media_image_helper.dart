@@ -442,7 +442,7 @@ class MediaImageHelper {
       return cached;
     }
 
-    final key = 'plex_optimized_${sha1.convert(utf8.encode(imageUrl))}';
+    final key = 'plex_optimized_${sha1.convert(utf8.encode(stableArtworkUrl(imageUrl)))}';
     if (_serverArtworkCacheKeys.length >= _serverArtworkCacheKeyLimit) {
       _serverArtworkCacheKeys.remove(_serverArtworkCacheKeys.keys.first);
     }

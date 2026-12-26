@@ -472,11 +472,14 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.escape ||
-        key == LogicalKeyboardKey.goBack ||
-        key == LogicalKeyboardKey.browserBack ||
-        key == LogicalKeyboardKey.arrowLeft) {
+    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.browserBack) {
       if (event is KeyUpEvent) _close();
+      return KeyEventResult.handled;
+    }
+    // On the press, not the release: the press that opened the guide with Left
+    // is released here, and between the header buttons Left moves the focus.
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (event is KeyDownEvent) _close();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;

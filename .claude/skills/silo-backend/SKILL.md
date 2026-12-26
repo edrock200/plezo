@@ -732,6 +732,13 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   Not built: `font_bundle_url` on ASS sidecars (#1434; `{items: [{name, data: base64}]}`, would need mpv's
   `sub-fonts-dir` set before the script loads, and a device to check).
 
+- **2.96.0 (two-slice review):** `releaseSeekReanchorHold` when a re-anchored seek fails or is refused, and the
+  stream restarts at the target; skips during such a reload count from `_seekOrigin` (video player). A session
+  prepared but never opened is ended through `UnplayedSessionClient.dropUnplayedSession` (`PlaybackContext.drop`;
+  Tofa too), except a re-anchored one, which is the playing session. `SiloMembershipStore.noteServerState`: an item
+  read that began after a press landed replaces that press (never a cached or shared older read). Collections
+  answered `allowed: false` throw a 403.
+
 ## Known review findings (October 2026)
 Fixed: page-size-bound cursors and `seek`; synthetic-season writes hitting the series; stop retry;
 refused refresh resent on every call; missing `sequenced_progress_v1` check; IMDb score scale;

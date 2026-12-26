@@ -179,6 +179,18 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
     );
   }
 
+  /// [UnplayedSessionClient].
+  Future<void> dropUnplayedSession(String playSessionId) async {
+    final session = _sessions[playSessionId];
+    if (session == null) return;
+    try {
+      await _stopSession(session, position: null, isPaused: true);
+    } catch (e) {
+      // Kept for the next start of the title.
+      appLogger.d('SiloClient: unplayed session stop failed', error: e.runtimeType);
+    }
+  }
+
   /// Stop any session this client still holds for [itemId] — a reload for a
   /// new track or quality replaces it with a fresh one.
   Future<void> _stopStaleSessions(String itemId) async {
@@ -265,6 +277,12 @@ mixin _SiloPlaybackMethods on MediaServerCacheMixin {
       _releaseHold(session);
       unawaited(_stopSession(session, position: session.lastReportedPosition, isPaused: true).catchError((_) {}));
     });
+  }
+
+  /// [SeekReanchorSupport]: the reload did not happen, the stream plays on.
+  void releaseSeekReanchorHold(String playSessionId) {
+    final session = _sessions[playSessionId];
+    if (session != null && session.heldForReanchor) _releaseHold(session);
   }
 
   _SiloPlaybackSession? _heldSessionFor(String itemId, String fileId) {

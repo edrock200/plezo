@@ -21,6 +21,9 @@ abstract interface class IptvReminderNotifier {
   /// (no permission, unsupported): the in-app dialog is the fallback.
   Future<bool> schedule(IptvReminder reminder, DateTime at);
 
+  /// Whether the system shows what was handed to it.
+  Future<bool> allowed();
+
   Future<void> cancel(IptvReminder reminder);
 
   /// Show [reminder] now. False when it could not.
@@ -161,6 +164,9 @@ class IptvOsNotifications implements IptvReminderNotifier {
     linux: LinuxNotificationDetails(),
     windows: WindowsNotificationDetails(),
   );
+
+  @override
+  Future<bool> allowed() => _ensurePermission();
 
   Future<bool> _ensurePermission() async {
     if (_permissionAsked) return _permitted;

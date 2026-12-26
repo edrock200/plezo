@@ -92,6 +92,22 @@ void main() {
       expect(await registry.updateTofaSession(rotated, ownsRefreshToken: (t) => t == 'ref-1'), isTrue);
       expect(((await registry.get(rotated.id))! as TofaConnection).refreshToken, 'ref-2');
 
+      // Another Tofa profile of the same sign-in gets the pair too: sending a
+      // retired refresh token would sign both out.
+      final sibling = TofaConnection.fromConfigJson(
+        id: 'srv-1/u-1/p-2',
+        json: {
+          ...tofaConnection(refreshToken: 'ref-2').toConfigJson(),
+          'profileId': 'p-2',
+        },
+        createdAt: DateTime(2026),
+      );
+      await registry.upsert(sibling);
+      final again = tofaConnection().copyWith(accessToken: 'acc-3', refreshToken: 'ref-3');
+      expect(await registry.updateTofaSession(again, ownsRefreshToken: (t) => t == 'ref-2'), isTrue);
+      expect(((await registry.get('srv-1/u-1/p-2'))! as TofaConnection).refreshToken, 'ref-3');
+      expect(((await registry.get('srv-1/u-1/p-2'))! as TofaConnection).profileId, 'p-2');
+
       // A new sign-in replaced the row: a late rotation of the old session is dropped.
       await registry.upsert(tofaConnection(accessToken: 'acc-9', refreshToken: 'ref-9'));
       final stale = tofaConnection().copyWith(accessToken: 'acc-3', refreshToken: 'ref-3');

@@ -106,7 +106,12 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
   /// that was picked while [played] ran (Silo Android #1576). A server that
   /// ties its stream to a playback session (Silo) has already stopped it for
   /// the switch, so the old stream cannot just play on. Null when it can.
-  _PlaybackOpenRequest? _requestAfterRefusedSwitch(PlaybackSession played, _PlaybackOpenRequest? request) {
+  /// [at]: where to resume instead of the player's position (a refused seek).
+  _PlaybackOpenRequest? _requestAfterRefusedSwitch(
+    PlaybackSession played,
+    _PlaybackOpenRequest? request, {
+    Duration? at,
+  }) {
     if (!mounted || _shuttingDown || !identical(_playbackSession, played) || _playbackFailureMessage != null) {
       return null;
     }
@@ -114,7 +119,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     final sessionId = _playbackPlaySessionId;
     if (guard is! PlaybackSessionRestartGuard || sessionId == null || _isOfflinePlayback) return null;
     if ((guard as PlaybackSessionRestartGuard).isPlaybackSessionLive(sessionId)) return null;
-    return request?.resumingAt(player?.state.position);
+    return request?.resumingAt(at ?? player?.state.position);
   }
 
   Future<PlaybackSourceChangeOutcome> _performPlaybackSourceSwitch({
@@ -480,7 +485,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       _hasFatalPlaybackError = false;
       _dismissPlaybackFailure();
       final isItemChange = previousMetadata.globalKey != metadata.globalKey;
-      if (!isItemChange) _reloadSeek = heldSeek = _ReloadSeek(attempt);
+      if (!isItemChange) _reloadSeek = heldSeek = _ReloadSeek(attempt, resumePosition: resumePosition);
       // Another file of the same stacked item: its streams carry their own
       // ids, so selections cross by meaning, exactly like a source change.
       final previousPartTimeline = previousMediaInfo?.partTimeline;
@@ -655,7 +660,11 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
           offlineLibraryMode: _offlineLibraryMode,
           downloadOutranksQuality: downloadOutranksQuality,
         );
-        if (!isCurrentReload()) return MediaReloadOutcome.superseded;
+        if (!isCurrentReload()) {
+          // A re-anchored seek answers with the session that still plays.
+          if (!seekReanchor) playbackContext.drop();
+          return MediaReloadOutcome.superseded;
+        }
         final result = playbackContext.result;
         final mediaClient = playbackContext.reportingClient;
         final streamHeaders = playbackContext.streamHeaders;

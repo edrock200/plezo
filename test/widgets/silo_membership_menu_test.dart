@@ -62,6 +62,7 @@ void main() {
 
   late List<String> writes;
   var refuseWrites = false;
+  var collectionsAllowed = true;
   late SiloClient client;
 
   Future<GlobalKey<MediaContextMenuState>> pumpMenu(WidgetTester tester, MediaItem item) async {
@@ -70,6 +71,7 @@ void main() {
     addTearDown(() => TvDetectionService.debugSetAppleTVOverride(null));
     writes = [];
     refuseWrites = false;
+    collectionsAllowed = true;
     client = SiloClient.forTesting(
       _connection(),
       headers: _headers,
@@ -81,7 +83,7 @@ void main() {
         }
         const json = {'content-type': 'application/json'};
         if (path == '/api/v2/collections/capabilities') {
-          return http.Response(jsonEncode({'contains_item': true}), 200, headers: json);
+          return http.Response(jsonEncode({'contains_item': true, 'allowed': collectionsAllowed}), 200, headers: json);
         }
         if (path == '/api/v2/collections' && request.method == 'GET') {
           expect(request.url.queryParameters['contains_item'], 'movie:m1');
@@ -219,6 +221,19 @@ void main() {
     expect(find.textContaining(t.collections.errorAddingToCollection), findsOneWidget);
     expect(find.text('Rainy days'), findsOneWidget, reason: 'the picker stays open with what the server has');
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a profile that may not manage collections is told so', (tester) async {
+    final key = await pumpMenu(tester, _card(MediaKind.movie));
+    collectionsAllowed = false;
+    await open(tester, key);
+    await tester.tap(find.text(t.siloCollections.addToCollection));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Date night'), findsNothing);
+    expect(find.text(t.errors.reasonRefused), findsOneWidget);
   });
 
   testWidgets('an episode card has neither', (tester) async {

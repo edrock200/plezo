@@ -166,6 +166,9 @@ class MultiviewPlugin :
     val renderers = PlezyRenderersFactory(ctx).apply {
       setEnableDecoderFallback(true)
       setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+      // Decoded sound only: volume 0 does not mute a receiver's passthrough stream, and an
+      // output takes one such stream at a time.
+      shouldBlockDirectAudioOutput = { true }
     }
     val player = ExoPlayer.Builder(ctx)
       .setRenderersFactory(renderers)
@@ -272,6 +275,8 @@ class MultiviewPlugin :
       AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
         pausedForFocus = true
         tiles.values.forEach { it.player.playWhenReady = false }
+        // A lasting loss never comes back by itself: the next box picked or channel tuned asks again.
+        if (change == AudioManager.AUDIOFOCUS_LOSS) dropFocus()
       }
       AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> tiles.values.forEach { it.player.volume = it.volume * 0.2f }
       AudioManager.AUDIOFOCUS_GAIN -> {
@@ -297,18 +302,28 @@ class MultiviewPlugin :
         )
         .setOnAudioFocusChangeListener(focusListener, main)
         .build()
-      audio.requestAudioFocus(request)
+      if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
       focusRequest = request
     } else {
       @Suppress("DEPRECATION")
-      audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+      val answer = audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+      if (answer != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
       legacyFocus = true
+    }
+    if (pausedForFocus) {
+      pausedForFocus = false
+      tiles.values.forEach { it.player.playWhenReady = true }
     }
   }
 
   private var legacyFocus = false
 
   private fun abandonFocus() {
+    dropFocus()
+    pausedForFocus = false
+  }
+
+  private fun dropFocus() {
     val audio = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
     focusRequest?.let { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) audio.abandonAudioFocusRequest(it) }
     if (legacyFocus) {
@@ -317,6 +332,5 @@ class MultiviewPlugin :
     }
     focusRequest = null
     legacyFocus = false
-    pausedForFocus = false
   }
 }

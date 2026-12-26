@@ -136,7 +136,8 @@ class TofaClient
         GracefullyCloseable,
         MembershipListsClient,
         RemoteTrailerClient,
-        HomeWatchStateClient {
+        HomeWatchStateClient,
+        UnplayedSessionClient {
   TofaClient._({required this._connection, required this._api});
 
   /// Build a client for [connection]. Network I/O stays lazy.
@@ -2022,22 +2023,32 @@ class TofaClient
       // the position for a later attempt.
       failure = e;
     } finally {
-      session.stopped = true;
-      _sessions.remove(session.sessionId);
       _details.remove(TofaMappers.mediaIdOf(session.itemId));
-      try {
-        final response = await _api.request(
-          'POST',
-          '/api/v1/stream/s/${_seg(session.sessionId)}/stopped',
-          query: {'st': session.token},
-          auth: false,
-        );
-        appLogger.d('[tofa] stream stopped answered ${response.statusCode}');
-      } catch (e) {
-        appLogger.d('[tofa] stream stopped not delivered', error: e.runtimeType);
-      }
+      await _releaseSession(session);
     }
     if (failure != null) throw failure;
+  }
+
+  Future<void> _releaseSession(_TofaStreamSession session) async {
+    session.stopped = true;
+    _sessions.remove(session.sessionId);
+    try {
+      final response = await _api.request(
+        'POST',
+        '/api/v1/stream/s/${_seg(session.sessionId)}/stopped',
+        query: {'st': session.token},
+        auth: false,
+      );
+      appLogger.d('[tofa] stream stopped answered ${response.statusCode}');
+    } catch (e) {
+      appLogger.d('[tofa] stream stopped not delivered', error: e.runtimeType);
+    }
+  }
+
+  @override
+  Future<void> dropUnplayedSession(String playSessionId) async {
+    final session = _sessions[playSessionId];
+    if (session != null && !session.stopped) await _releaseSession(session);
   }
 
   /// Registers the download and answers its URL (see

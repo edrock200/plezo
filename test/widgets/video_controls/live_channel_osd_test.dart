@@ -170,6 +170,18 @@ void main() {
     expect(osd.miniGuideOpen, isFalse);
   });
 
+  testWidgets('Left closes the mini guide on a press of its own, not on the release that opened it', (tester) async {
+    await tester.pumpWidget(app());
+    osd.openMiniGuide();
+    await tester.pumpAndSettle();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft).catchError((_) => false);
+    await tester.pumpAndSettle();
+    expect(osd.miniGuideOpen, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(osd.miniGuideOpen, isFalse);
+  });
+
   testWidgets('with the controls up, a touch button opens the mini guide', (tester) async {
     await tester.pumpWidget(app());
     controls.value = true;

@@ -31,6 +31,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
         onScrubStart: _holdTimelineScrub,
         onScrubEnd: _releaseTimelineScrub,
         onSeekRequested: widget.onSeekRequested,
+        seekOrigin: widget.seekOrigin,
         getReplayIcon: getReplayIcon,
         getForwardIcon: getForwardIcon,
         onFocusActivity: _restartHideTimerForCurrentPlaybackState,

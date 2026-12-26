@@ -9,6 +9,7 @@ import '../../connection/connection.dart';
 import '../../utils/app_logger.dart';
 import 'iptv_catchup.dart';
 import 'iptv_epg_matching.dart';
+import 'iptv_login_mask.dart';
 import 'iptv_store.dart';
 import 'm3u_parser.dart';
 import 'xmltv_parser.dart';
@@ -146,6 +147,13 @@ class IptvSyncWorker {
       await store.recordSync(c.id, playlistKind, ok: false, error: e.message);
       _progress(IptvSyncPhase.failed, message: e.message);
       rethrow;
+    } catch (e) {
+      // The connection dropped half way.
+      final message = 'connection failed (${e.runtimeType})';
+      appLogger.w('[iptv] playlist refresh failed: $message');
+      await store.recordSync(c.id, playlistKind, ok: false, error: message);
+      _progress(IptvSyncPhase.failed, message: message);
+      throw IptvSyncException(message);
     }
   }
 
@@ -183,6 +191,7 @@ class IptvSyncWorker {
   static const importBatch = 2000;
 
   Future<int> _importM3u(IptvConnection c) async {
+    final mask = IptvLoginMask.of(c);
     _progress(IptvSyncPhase.playlist);
     final address = c.m3uFilePath ?? c.m3uUrl;
     if (address.trim().isEmpty) throw const IptvSyncException('no playlist address');
@@ -220,7 +229,7 @@ class IptvSyncWorker {
             poster: entry.tvgLogo,
             year: year == null ? null : int.tryParse(year.group(1)!),
             extension: dot < 0 ? null : path.substring(dot + 1),
-            url: entry.url,
+            url: mask.hide(entry.url),
             headers: entry.headers,
           ),
         );
@@ -245,13 +254,16 @@ class IptvSyncWorker {
           sortIndex: channelCount++,
           group: group,
           logo: entry.tvgLogo,
-          url: entry.url,
+          url: mask.hide(entry.url),
           tvgId: entry.tvgId,
           tvgName: entry.tvgName,
           tvgShiftHours: useHeader ? entry.tvgShift ?? header.tvgShift : entry.tvgShift,
           catchupMode: useHeader ? IptvCatchupMode.parse(header.catchup) : own,
           catchupDays: useHeader ? entry.catchupDays ?? header.catchupDays : entry.catchupDays,
-          catchupSource: useHeader ? entry.catchupSource ?? header.catchupSource : entry.catchupSource,
+          catchupSource: switch (useHeader ? entry.catchupSource ?? header.catchupSource : entry.catchupSource) {
+            final source? => mask.hide(source),
+            null => null,
+          },
           radio: entry.isRadio,
           headers: entry.headers,
         ),
@@ -289,7 +301,11 @@ class IptvSyncWorker {
         IptvGroup(kind: IptvGroupKind.movie, id: e.key, name: e.key, sortIndex: e.value),
     ]);
     if (c.m3uMoviesAsVod) appLogger.i('[iptv] playlist movies=$movieCount categories=${movieGroups.length}');
-    await store.putMeta(c.id, IptvMetaKeys.headerEpg, header.epgUrls.isEmpty ? null : header.epgUrls.join('\n'));
+    await store.putMeta(
+      c.id,
+      IptvMetaKeys.headerEpg,
+      header.epgUrls.isEmpty ? null : mask.hide(header.epgUrls.join('\n')),
+    );
     appLogger.i(
       '[iptv] playlist imported channels=$channelCount groups=${groups.length} guides=${header.epgUrls.length}',
     );
@@ -508,7 +524,7 @@ class IptvSyncWorker {
       if (c.isXtream) {
         urls.add(_xtream(c).xmltvUri().toString());
       } else {
-        final header = await store.meta(c.id, IptvMetaKeys.headerEpg);
+        final header = await _headerGuides(c);
         if (header != null) urls.addAll(header.split('\n').where((u) => u.trim().isNotEmpty));
       }
     }
@@ -524,12 +540,17 @@ class IptvSyncWorker {
   Future<Set<String>> _ownGuideUrls(IptvConnection c) async {
     if (!c.useSourceEpg) return const {};
     if (c.isXtream) return {_xtream(c).xmltvUri().toString()};
-    final header = await store.meta(c.id, IptvMetaKeys.headerEpg);
+    final header = await _headerGuides(c);
     return {
       if (header != null)
         for (final u in header.split('\n'))
           if (u.trim().isNotEmpty) u.trim(),
     };
+  }
+
+  Future<String?> _headerGuides(IptvConnection c) async {
+    final stored = await store.meta(c.id, IptvMetaKeys.headerEpg);
+    return stored == null ? null : IptvLoginMask.of(c).show(stored);
   }
 
   Future<void> _putGuideState(IptvConnection c, {required String own, String? error, int programmes = 0}) =>
@@ -539,6 +560,8 @@ class IptvSyncWorker {
   /// and only the guide channels some playlist channel can use. Returns the
   /// programmes stored.
   Future<int> importEpg(IptvConnection c) async {
+    // Rows read per channel stay when no guide replaces them below.
+    await store.pruneProgrammes(c.id, _now().millisecondsSinceEpoch ~/ 1000 - c.epgPastDays.clamp(0, 14) * 86400);
     final urls = await guideUrls(c);
     final ownUrls = await _ownGuideUrls(c);
     if (urls.isEmpty) {
@@ -686,8 +709,8 @@ class IptvSyncWorker {
       _progress(IptvSyncPhase.failed, message: lastError);
       throw IptvSyncException(lastError ?? 'guide failed');
     }
-    final total = await store.commitProgrammeImport(c.id);
-    await store.commitEpgChannelImport(c.id);
+    final total = await store.commitProgrammeImport(c.id, keepOthers: failures > 0);
+    await store.commitEpgChannelImport(c.id, keepOthers: failures > 0);
     await rematch(c);
     await store.recordSync(c.id, epgKind, ok: true, count: total, error: failures == 0 ? null : lastError);
     appLogger.i('[iptv] guide imported programmes=$total from ${urls.length - failures}/${urls.length} guides');

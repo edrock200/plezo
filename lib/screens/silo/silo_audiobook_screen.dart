@@ -128,7 +128,9 @@ class _SiloAudiobookScreenState extends State<SiloAudiobookScreen> {
         return;
       }
       await sync.syncPendingItems().timeout(const Duration(seconds: 5), onTimeout: () {});
-      if (await sync.getLocalViewOffset(_globalKey) == null) _unsentSeconds = null;
+      // Still kept (the server is slow, or refused it): the book resumes there.
+      final kept = await sync.getLocalViewOffset(_globalKey);
+      _unsentSeconds = kept == null ? null : kept / 1000;
     } catch (e) {
       appLogger.d('Silo audiobook: the kept place could not be sent', error: e);
     }

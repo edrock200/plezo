@@ -1,16 +1,22 @@
 package com.edde746.plezy.iptv
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.edde746.plezy.R
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -19,10 +25,13 @@ import java.util.Date
 
 /**
  * Keeps Plezilo's process alive while an IPTV recording runs (or one is due soon) and the app
- * is in the background: a foreground service of type dataSync with an ongoing notification.
+ * is in the background: a foreground service with an ongoing notification. Its type is
+ * specialUse from Android 14 on: Android 15 ends a dataSync service after 6 hours, which a
+ * long recording (or one due later tonight) outlasts.
  *
  * The recording itself runs in Dart (IptvRecorder); the service only stops Android from
- * suspending or killing the process. Dart reports its state over `com.plezy/iptv_recording`
+ * suspending or killing the process: it holds a wake lock and a Wi-Fi lock while something
+ * records, and wakes the device ahead of the next one. Dart reports its state over `com.plezy/iptv_recording`
  * ([IptvRecordingChannel]). The service is started while the app is visible (a recording
  * starting in front of the user, or the activity pausing with one due) because Android 12+
  * refuses to start a foreground service from the background. When the activity is destroyed
@@ -42,8 +51,24 @@ class IptvRecordingService : Service() {
     @Volatile var nextTitle: String? = null
     @Volatile var running = false
 
+    private var instance: IptvRecordingService? = null
+
     /** How far ahead a scheduled recording keeps the service up when the app leaves. */
     private const val ARM_WINDOW_MS = 12L * 60 * 60 * 1000
+
+    /**
+     * How long before a recording the device is kept awake, so the recorder's timer fires on
+     * time. An hour: without the exact-alarm permission Android may deliver the alarm that
+     * much later.
+     */
+    private const val AWAKE_AHEAD_MS = 60L * 60 * 1000
+    private const val ACTION_WAKE = "com.edrock200.plezilo.iptv.RECORDING_DUE"
+
+    /** Whether the device must stay awake now: something records, or is due soon. */
+    fun needsAwake(nowMs: Long = System.currentTimeMillis()): Boolean {
+      val next = nextAtMs
+      return activeTitles.isNotEmpty() || (next != null && next - nowMs <= AWAKE_AHEAD_MS)
+    }
 
     fun isArmed(nowMs: Long = System.currentTimeMillis()): Boolean {
       val next = nextAtMs
@@ -52,6 +77,12 @@ class IptvRecordingService : Service() {
 
     fun start(context: Context) {
       if (!isArmed()) return
+      val current = instance
+      if (running && current != null) {
+        // Asking Android to start it again could be refused from the background.
+        current.refresh()
+        return
+      }
       try {
         val intent = Intent(context, IptvRecordingService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
@@ -67,12 +98,78 @@ class IptvRecordingService : Service() {
     }
   }
 
+  private var wakeLock: PowerManager.WakeLock? = null
+  private var wifiLock: WifiManager.WifiLock? = null
+  private val wakeReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = updateLocks()
+  }
+
   override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    instance = this
+    ContextCompat.registerReceiver(this, wakeReceiver, IntentFilter(ACTION_WAKE), ContextCompat.RECEIVER_NOT_EXPORTED)
+  }
+
+  /** Android's limit on a service type was reached: it must stop, or the app is killed. */
+  override fun onTimeout(startId: Int, fgsType: Int) {
+    Log.w(TAG, "time limit reached; the service stops")
+    stopSelf()
+  }
+
+  private fun wakeIntent(): PendingIntent = PendingIntent.getBroadcast(
+    this,
+    0,
+    Intent(ACTION_WAKE).setPackage(packageName),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+  )
+
+  /** Holds or lets go of the locks for the current state, and sets the alarm for the next recording. */
+  private fun updateLocks() {
+    val awake = needsAwake()
+    if (awake) {
+      val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "plezilo:iptv-recording")
+        ?.apply { setReferenceCounted(false) }
+        .also { wakeLock = it }
+      lock?.acquire()
+    } else {
+      wakeLock?.release()
+      wakeLock = null
+    }
+    if (activeTitles.isNotEmpty()) {
+      @Suppress("DEPRECATION")
+      val lock = wifiLock ?: (applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+        ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "plezilo:iptv-recording")
+        ?.apply { setReferenceCounted(false) }
+        .also { wifiLock = it }
+      lock?.acquire()
+    } else {
+      wifiLock?.release()
+      wifiLock = null
+    }
+    val alarms = getSystemService(AlarmManager::class.java) ?: return
+    val next = nextAtMs
+    if (awake || next == null) {
+      alarms.cancel(wakeIntent())
+    } else {
+      alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next - AWAKE_AHEAD_MS, wakeIntent())
+    }
+  }
+
+  /** What records or comes next changed. */
+  private fun refresh() {
+    getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
+    updateLocks()
+  }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val notification = buildNotification()
     try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
       } else {
         startForeground(NOTIFICATION_ID, notification)
@@ -83,12 +180,18 @@ class IptvRecordingService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    updateLocks()
     // Nothing to resume if Android restarts us without the app: Dart owns the recording.
     return START_NOT_STICKY
   }
 
   override fun onDestroy() {
     running = false
+    instance = null
+    unregisterReceiver(wakeReceiver)
+    getSystemService(AlarmManager::class.java)?.cancel(wakeIntent())
+    wakeLock?.release()
+    wifiLock?.release()
     super.onDestroy()
   }
 

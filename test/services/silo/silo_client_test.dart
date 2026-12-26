@@ -1168,6 +1168,19 @@ void main() {
         expect(startBodies.last['start_position'], 1800);
       });
 
+      test('a released hold leaves the session playing', () async {
+        final saved = SiloClient.reanchorHoldTimeout;
+        SiloClient.reanchorHoldTimeout = const Duration(milliseconds: 20);
+        addTearDown(() => SiloClient.reanchorHoldTimeout = saved);
+        final c = fakeSilo(replan: reanchoredAt);
+        await open(c, const Duration(seconds: 300));
+        c.holdSessionForSeekReanchor('sess-1');
+        c.releaseSeekReanchorHold('sess-1');
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(stopped, isEmpty);
+        expect(c.isPlaybackSessionLive('sess-1'), isTrue);
+      });
+
       test('a held session no reload claims is stopped after the timeout', () async {
         final saved = SiloClient.reanchorHoldTimeout;
         SiloClient.reanchorHoldTimeout = const Duration(milliseconds: 20);

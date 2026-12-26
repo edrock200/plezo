@@ -112,14 +112,14 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
-        Widget row(String label, VoidCallback pick, {bool selected = false}) {
+        Widget row(String label, VoidCallback pick, {bool selected = false, bool autofocus = false}) {
           void select() {
             Navigator.of(sheetContext).pop();
             pick();
           }
 
           return FocusableWrapper(
-            autofocus: selected,
+            autofocus: autofocus,
             onSelect: select,
             borderRadius: 8,
             child: ListTile(
@@ -137,7 +137,7 @@ class _SiloAudiobookPlayerScreenState extends State<SiloAudiobookPlayerScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // A running timer is ended with Off, so that row has the focus.
-                row(t.common.off, _player.cancelSleep, selected: left == null && !chapterEnd),
+                row(t.common.off, _player.cancelSleep, selected: left == null && !chapterEnd, autofocus: true),
                 for (final minutes in SiloAudiobookPlayer.sleepMinutes)
                   row(t.music.sleepTimerMinutes(n: minutes), () => _player.sleepAfter(minutes)),
                 row(

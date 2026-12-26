@@ -121,6 +121,10 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
   XtreamCredentials? _detected;
 
   void _onUrlChanged() {
+    if (_pickedFile != null && _urlController.text.trim().isNotEmpty) {
+      // The address typed last is the one meant.
+      setState(() => _pickedFile = _pickedFileName = null);
+    }
     final detected = XtreamCredentials.fromM3uUrl(_urlController.text);
     if ((detected == null) != (_detected == null)) setState(() => _detected = detected);
     _detected = detected;
@@ -207,17 +211,13 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
           createdAt: DateTime.now(),
           lastAuthenticatedAt: DateTime.now(),
         );
-        setState(() => _importingId = id);
+        if (mounted) setState(() => _importingId = id);
         await _sync.refresh(id, connection: connection, playlist: true, epg: false, vod: false);
         final record = await _sync.store.syncRecord(id, IptvSyncWorker.playlistKind);
         if (record.lastSuccess == null) {
-          await _sync.store.deleteSource(id);
-          if (filePath != null) unawaited(File(filePath).delete().catchError((_) => File(filePath)));
+          await _discard(connection);
           throw _ImportFailure(record.error);
         }
-        // The guide follows in the background (automatic refreshes may not
-        // have started yet this run).
-        unawaited(_sync.refresh(id, connection: connection, playlist: false, epg: true, vod: true));
         return connection;
       },
       errorMapper: (e) {
@@ -234,20 +234,40 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
       },
     );
     if (mounted) setState(() => _importingId = null);
-    if (saved == null || !mounted) return;
-    appLogger.i('[iptv] source added type=${saved.sourceType.name}');
-    if (widget.onSaved != null) {
-      await widget.onSaved!(saved);
-    } else {
-      await _persistAndBind(saved);
+    if (saved == null) return;
+    var kept = false;
+    try {
+      if (!mounted) return;
+      if (widget.onSaved != null) {
+        await widget.onSaved!(saved);
+        kept = true;
+      } else {
+        kept = await _persistAndBind(saved);
+      }
+    } finally {
+      // Left before it was added: nothing would ever remove its channels.
+      if (!kept) await _discard(saved);
     }
+    if (!kept) return;
+    appLogger.i('[iptv] source added type=${saved.sourceType.name}');
+    // The guide follows in the background (automatic refreshes may not
+    // have started yet this run).
+    unawaited(_sync.refresh(saved.id, connection: saved, playlist: false, epg: true, vod: true));
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  Future<void> _persistAndBind(IptvConnection connection) async {
+  /// Deletes what was imported of a source that is not added.
+  Future<void> _discard(IptvConnection connection) async {
+    await _sync.store.deleteSource(connection.id);
+    final file = connection.m3uFilePath;
+    if (file != null) unawaited(File(file).delete().catchError((_) => File(file)));
+  }
+
+  /// Whether the source was saved.
+  Future<bool> _persistAndBind(IptvConnection connection) async {
     final activeProvider = context.read<ActiveProfileProvider>();
     await activeProvider.initialize();
-    if (!mounted) return;
+    if (!mounted) return false;
     final targetProfile = widget.targetProfile;
     var boundProfile = targetProfile ?? activeProvider.active;
     final hasProfiles = activeProvider.profiles.isNotEmpty;
@@ -256,7 +276,7 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
         context,
         rootNavigator: true,
       ).push<bool>(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
-      if (!mounted) return;
+      if (!mounted) return false;
       boundProfile = activeProvider.active;
     }
     Profile? newProfile;
@@ -273,7 +293,7 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
     final bindProfile = boundProfile;
     if (bindProfile == null) {
       setErrorText(t.messages.noProfilesAvailable);
-      return;
+      return false;
     }
     await persistAndBindConnection(
       context: context,
@@ -287,10 +307,10 @@ class _AddIptvScreenState extends State<AddIptvScreen> with AsyncFormStateMixin,
       ),
       firstRunProfile: newProfile,
     );
-    if (!mounted) return;
-    if (bindProfile.id == activeProvider.activeId) {
+    if (mounted && bindProfile.id == activeProvider.activeId) {
       await context.read<ActiveProfileBinder>().rebindIfActive(bindProfile.id);
     }
+    return true;
   }
 
   // ---------------------------------------------------------------------------

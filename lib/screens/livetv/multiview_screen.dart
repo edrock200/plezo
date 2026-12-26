@@ -114,6 +114,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   final _closeNode = FocusNode(debugLabel: 'Multiview:Close');
   final Map<String, ({DateTime at, Future<String?> title})> _nowTitles = {};
   bool _pickerOpen = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -124,6 +125,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       startLayout: widget.layout,
       initial: widget.initial,
     )..addListener(_onChanged);
+    _lifecycle = AppLifecycleListener(
+      onHide: () => unawaited(_controller.suspend()),
+      onShow: () => unawaited(_controller.resume()),
+    );
     unawaited(_controller.start());
     unawaited(WakelockPlus.enable().catchError((_) {}));
     OrientationHelper.setLandscapeOrientation();
@@ -140,6 +145,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _controller.removeListener(_onChanged);
     _controller.dispose();
     for (final n in _tileNodes) {

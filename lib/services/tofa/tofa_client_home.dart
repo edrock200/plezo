@@ -125,6 +125,7 @@ extension _TofaHome on TofaClient {
 
   /// The profile's watchlist titles that are in the library, every page.
   Future<List<MediaItem>> _watchlistItems() async {
+    final readAt = DateTime.now();
     final items = <MediaItem>[];
     final ids = <String>{};
     for (var page = 1; page <= 20; page++) {
@@ -142,6 +143,7 @@ extension _TofaHome on TofaClient {
     }
     _watchlistIds = ids;
     _watchlistReadAt = DateTime.now();
+    memberships.noteServerState(.watchlist, readAt, (id) => ids.contains(TofaMappers.mediaIdOf(id)));
     return items;
   }
 

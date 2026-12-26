@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -254,10 +255,80 @@ void main() {
     expect(await client.liveTvDvr!.getSubscriptionTemplate(past.guid!), isEmpty);
   });
 
-  test('restore marks a recording cut off by an exit as failed and a missed one too', () async {
+  test('restore carries on a recording cut off by an exit, in the same file', () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final channelId = (await client.liveTv.fetchChannels()).first.key;
+    Future<void> row(String id, IptvRecordingState state, int stop, {String? error}) async {
+      final file = File('${dir.path}/$id.ts')..writeAsBytesSync(List.filled(100, 7));
+      await store.putRecording(
+        IptvRecordingRow(
+          id: id,
+          sourceId: client.connection.id,
+          channelId: channelId,
+          title: id,
+          start: now - 60,
+          stop: stop,
+          state: state,
+          path: file.path,
+          error: error,
+        ),
+      );
+    }
+
+    await row('on', IptvRecordingState.recording, now + 2);
+    await row('over', IptvRecordingState.recording, now - 5);
+    await row('old', IptvRecordingState.failed, now - 500, error: 'interrupted');
+    await recorder.restore();
+    expect(recorder.isRecording('on'), isTrue);
+    await Future<void>.delayed(const Duration(seconds: 4));
+    final rows = {for (final r in await store.recordings()) r.id: r};
+    expect(rows.values.map((r) => r.state).toSet(), {IptvRecordingState.completed});
+    expect(rows['over']!.bytes, 100);
+    expect(rows['old']!.bytes, 100);
+    expect(rows['on']!.bytes, greaterThan(100));
+    expect(File(rows['on']!.path!).readAsBytesSync().take(100), everyElement(7), reason: 'the first part is kept');
+  });
+
+  test('a stalled connection is opened again, and Stop does not wait for a back-off', () async {
+    final requests = <DateTime>[];
+    final stalls = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    stalls.listen((request) {
+      requests.add(DateTime.now());
+      request.response
+        ..bufferOutput = false
+        ..add(List.filled(188, 0x47));
+      unawaited(request.response.flush());
+    });
+    final before = IptvRecorder.stallTimeout;
+    IptvRecorder.stallTimeout = const Duration(milliseconds: 200);
+    addTearDown(() async {
+      IptvRecorder.stallTimeout = before;
+      await stalls.close(force: true);
+    });
+    recorder.resolver = (_, _) async =>
+        (url: 'http://127.0.0.1:${stalls.port}/a.ts', headers: const <String, String>{});
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final row = await recorder.schedule(
+      sourceId: client.connection.id,
+      channelId: 'x',
+      title: 'Stalls',
+      start: now,
+      stop: now + 600,
+    );
+    await Future<void>.delayed(const Duration(seconds: 5));
+    expect(requests.length, 2, reason: 'again after 2 s, then backing off for 4 s');
+    final stopping = Stopwatch()..start();
+    await recorder.cancel(row.id);
+    while (recorder.isRecording(row.id) && stopping.elapsedMilliseconds < 3000) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(stopping.elapsedMilliseconds, lessThan(1000));
+  });
+
+  test('restore marks an exit without a file and a missed recording as failed', () async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     for (final (id, state, stop) in [
-      ('a', IptvRecordingState.recording, now + 600),
+      ('a', IptvRecordingState.recording, now - 5),
       ('b', IptvRecordingState.scheduled, now - 10),
     ]) {
       await store.putRecording(
@@ -283,6 +354,12 @@ void main() {
     );
     expect(media.segments.map((u) => u.toString()), ['http://h.example/live/ch/seg1.ts', 'http://cdn.example/seg2.ts']);
     expect(media.targetDuration, 4);
+    expect(media.firstSequence, isNull);
+    final numbered = IptvRecorder.parseHlsPlaylist(
+      '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:41\n#EXTINF:4,\na.ts?t=1\n',
+      Uri.parse('http://h.example/'),
+    );
+    expect(numbered.firstSequence, 41);
     expect(media.ended, isFalse);
   });
 }

@@ -99,6 +99,22 @@ void main() {
 
     setUp(() => backend = FakeMultiviewBackend());
 
+    test('leaving the app stops every box, coming back tunes them again', () async {
+      final c = MultiviewController(backend: backend, resolve: resolve, initial: [channel('a'), channel('b')]);
+      await c.start();
+      expect(backend.live, hasLength(2));
+      await c.suspend();
+      expect(backend.live, isEmpty);
+      await c.setChannel(1, channel('c'));
+      expect(backend.live, isEmpty, reason: 'nothing starts while hidden');
+      backend.opened.clear();
+      await c.resume();
+      expect(backend.live, hasLength(2));
+      expect(backend.opened.values, unorderedEquals(['http://iptv.example/a.ts', 'http://iptv.example/c.ts']));
+      expect(backend.volumes[idOf(backend, 'c')], 1);
+      await c.close();
+    });
+
     test('only the box with focus plays sound, and the sound follows focus', () async {
       final c = MultiviewController(backend: backend, resolve: resolve, initial: [channel('a'), channel('b')]);
       await c.start();

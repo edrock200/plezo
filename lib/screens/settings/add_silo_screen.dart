@@ -628,7 +628,12 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
         return siloSignInErrorMessage(e);
       },
     );
-    if (signIn == null || !mounted) return;
+    if (signIn == null) return;
+    if (!mounted) {
+      // Left meanwhile: the session is nobody's.
+      unawaited(_auth?.logout(server, signIn.tokens));
+      return;
+    }
     // Only a password the server took is offered to the password manager.
     TextInput.finishAutofillContext();
     await _onSignedIn(signIn);

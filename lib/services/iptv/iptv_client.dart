@@ -51,6 +51,7 @@ import '../scrub_preview_source.dart';
 import 'iptv_api_cache.dart';
 import 'iptv_catchup.dart';
 import 'iptv_ids.dart';
+import 'iptv_login_mask.dart';
 import 'iptv_parental.dart';
 import 'iptv_recorder.dart';
 import 'iptv_store.dart';
@@ -114,6 +115,11 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
     if (c.m3uUrl.isNotEmpty) {
       LogRedactionManager.registerServerUrl(c.m3uUrl);
       LogRedactionManager.registerCustomValue(c.m3uUrl);
+      // The same login is in every channel's address.
+      if (XtreamCredentials.fromM3uUrl(c.m3uUrl) case final login?) {
+        LogRedactionManager.registerToken(login.password);
+        if (login.username.length >= 3) LogRedactionManager.registerToken(login.username);
+      }
     }
     for (final url in c.epgUrls) {
       LogRedactionManager.registerCustomValue(url);
@@ -296,7 +302,8 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
       _connection.id,
       kind,
       offset: query.offset,
-      limit: unwatchedOnly ? query.limit * 3 : query.limit,
+      limit: query.limit,
+      unwatchedOnly: unwatchedOnly,
       categoryIds: categories.isEmpty ? null : categories,
       search: query.search,
       nameStartsWith: query.nameStartsWith,
@@ -304,9 +311,7 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
       descending: sort?.direction == LibrarySortDirection.descending,
       hiddenCategoryIds: await _hiddenCategoryIds(kind),
     );
-    var items = await _vodItems(page.rows);
-    if (unwatchedOnly) items = items.where((i) => (i.viewCount ?? 0) == 0).take(query.limit).toList();
-    return LibraryPage(items: items, totalCount: page.total, offset: query.offset);
+    return LibraryPage(items: await _vodItems(page.rows), totalCount: page.total, offset: query.offset);
   }
 
   Future<List<MediaItem>> _vodItems(List<IptvVodRow> rows) async {
@@ -363,14 +368,16 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
           type: 'filter',
           operators: const [LibraryFilterOperator.is_],
         ),
-        MediaFilter(
-          filter: MediaFilterField.unwatched,
-          filterType: MediaFilterType.boolean,
-          key: '',
-          title: t.libraries.filterCategories.unwatched,
-          type: 'filter',
-          operators: const [LibraryFilterOperator.is_],
-        ),
+        // Watched state is kept per episode, so a series has none to filter by.
+        if (kind == IptvGroupKind.movie)
+          MediaFilter(
+            filter: MediaFilterField.unwatched,
+            filterType: MediaFilterType.boolean,
+            key: '',
+            title: t.libraries.filterCategories.unwatched,
+            type: 'filter',
+            operators: const [LibraryFilterOperator.is_],
+          ),
       ],
       cachedValues: {
         MediaFilterField.genre: [for (final g in groups) MediaFilterValue(key: g.id, title: g.name)],
@@ -1403,11 +1410,20 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
   /// session); so does the M3U movie [streamUrlFor] last resolved (the
   /// player reads these right after the playback start resolves its URL).
   @override
-  Map<String, String> get streamHeaders => {
+  Map<String, String> get streamHeaders => {..._sourceHeaders, ..._itemHeaders};
+
+  Map<String, String> get _sourceHeaders => {
     if (_connection.userAgent != null) 'User-Agent': _connection.userAgent!,
     if (_connection.referrer != null) 'Referer': _connection.referrer!,
-    ..._itemHeaders,
   };
+
+  /// A stored playlist address as it is opened, kept out of the logs (a
+  /// player prints the address it cannot open).
+  String _playable(String stored) {
+    final url = IptvLoginMask.of(_connection).show(stored);
+    LogRedactionManager.registerStreamUrl(url);
+    return url;
+  }
 
   /// The playlist entry's own headers (`#EXTVLCOPT`, `|User-Agent=`) of the
   /// M3U movie being started; empty for anything else.
@@ -1568,7 +1584,8 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
           // An M3U movie file plays from its playlist address.
           final row = await store.vodRow(_connection.id, IptvGroupKind.movie, streamId);
           _itemHeaders = row?.headers ?? const {};
-          return row?.url;
+          final url = row?.url;
+          return url == null ? null : _playable(url);
         }
         final ext =
             item.raw?['ext'] as String? ??

@@ -957,9 +957,16 @@ class IptvStore {
 
   /// Swap the staged guide in for the source's guide in one transaction, so
   /// the guide is never seen half imported. Returns the rows now stored.
-  Future<int> commitProgrammeImport(String sourceId) async {
+  ///
+  /// [keepOthers]: one of the source's guides could not be read, so channels
+  /// this import has nothing for keep what an earlier one stored.
+  Future<int> commitProgrammeImport(String sourceId, {bool keepOthers = false}) async {
     await db.transaction(() async {
-      await db.customStatement('DELETE FROM programmes WHERE source_id = ?', [sourceId]);
+      await db.customStatement(
+        'DELETE FROM programmes WHERE source_id = ?1'
+        '${keepOthers ? ' AND channel IN (SELECT channel FROM programmes_staging WHERE source_id = ?1)' : ''}',
+        [sourceId],
+      );
       await db.customStatement(
         'INSERT INTO programmes (source_id, channel, start, stop, title, sub_title, descr, category, icon, episode, season, ep, rating, year, title_lower, is_new) '
         'SELECT DISTINCT source_id, channel, start, stop, title, sub_title, descr, category, icon, episode, season, ep, rating, year, title_lower, is_new '
@@ -1084,9 +1091,13 @@ class IptvStore {
   );
 
   /// Swap the staged guide channels in (in the order they were staged).
-  Future<void> commitEpgChannelImport(String sourceId) async {
+  Future<void> commitEpgChannelImport(String sourceId, {bool keepOthers = false}) async {
     await db.transaction(() async {
-      await db.customStatement('DELETE FROM epg_channels WHERE source_id = ?', [sourceId]);
+      await db.customStatement(
+        'DELETE FROM epg_channels WHERE source_id = ?1'
+        '${keepOthers ? ' AND id IN (SELECT id FROM epg_channels_staging WHERE source_id = ?1)' : ''}',
+        [sourceId],
+      );
       await db.customStatement(
         'INSERT OR IGNORE INTO epg_channels (source_id, id, display_name, name_norm, icon) '
         'SELECT source_id, id, display_name, name_norm, icon FROM epg_channels_staging WHERE source_id = ? '
@@ -1300,9 +1311,16 @@ class IptvStore {
     String? sort,
     bool descending = false,
     Set<String> hiddenCategoryIds = const {},
+    bool unwatchedOnly = false,
   }) async {
     final where = <String>['v.source_id = ?', 'v.kind = ?'];
     final vars = <Variable>[Variable(sourceId), Variable(kind.id)];
+    if (unwatchedOnly && kind == IptvGroupKind.movie) {
+      where.add(
+        // 'm' + id: IptvMovieId.
+        "NOT EXISTS (SELECT 1 FROM progress p WHERE p.source_id = v.source_id AND p.item_id = 'm' || v.id AND p.watched = 1)",
+      );
+    }
     if (categoryIds != null && categoryIds.isNotEmpty) {
       where.add('v.category_id IN (${List.filled(categoryIds.length, '?').join(', ')})');
       vars.addAll(categoryIds.map(Variable.new));

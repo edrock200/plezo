@@ -107,6 +107,9 @@ class _Write {
   bool confirmed;
   bool inFlight = false;
   bool? pending;
+
+  /// When the server last answered a write.
+  DateTime? confirmedAt;
 }
 
 /// Watchlist and Favorites state for one Silo connection (Siku's
@@ -150,6 +153,23 @@ class SiloMembershipStore extends ChangeNotifier {
     return userState is Map && userState[kind.userStateField] == true;
   }
 
+  /// The server's own state from a read that began at [readAt]: it replaces a
+  /// press the server had taken before then (the title may have changed on
+  /// another device since). [value] answers for one title.
+  void noteServerState(SiloMembership kind, DateTime readAt, bool? Function(String itemId) value) {
+    var changed = false;
+    for (final key in [..._overrides.keys]) {
+      if (key.$2 != kind) continue;
+      final write = _writes[key];
+      final now = value(key.$1);
+      if (now == null || write == null || write.inFlight || _overrides[key] == now) continue;
+      if (write.confirmedAt == null || !readAt.isAfter(write.confirmedAt!)) continue;
+      _overrides[key] = write.confirmed = now;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
   /// Flips [kind] for [item]. Completes with the outcome once the server
   /// answered, or with null when the press was queued behind a write.
   Future<SiloMembershipOutcome?> toggle(MediaItem item, SiloMembership kind) async {
@@ -179,6 +199,7 @@ class SiloMembershipStore extends ChangeNotifier {
       }
       write.inFlight = false;
       write.confirmed = value;
+      write.confirmedAt = DateTime.now();
       _changes.add(SiloMembershipChange(serverId: serverId, kind: kind, itemId: item.id, value: value));
       final pending = write.pending;
       if (pending != null && pending != value) {

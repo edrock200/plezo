@@ -351,9 +351,12 @@ enum _SubtitleSelectionSlot { primary, secondary }
 /// The newest seek asked for while a reload of the playing item replaces its
 /// stream; null until one is.
 class _ReloadSeek {
-  _ReloadSeek(this.attempt);
+  _ReloadSeek(this.attempt, {this.resumePosition});
 
   final _PlaybackAttempt attempt;
+
+  /// Where the new stream opens, when the reload is itself a seek.
+  final Duration? resumePosition;
   Duration? target;
 }
 
@@ -930,7 +933,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// Short debounce: a lone lock-screen skip must still feel immediate, and
   /// every burst source repeats far faster than this.
   late final DebouncedSeekAccumulator _relativeSkip = DebouncedSeekAccumulator(
-    currentPosition: () => player?.state.position ?? Duration.zero,
+    currentPosition: _seekOrigin,
     duration: () => player?.state.duration ?? Duration.zero,
     seek: (target) => unawaited(_seekPlayback(target)),
     debounce: const Duration(milliseconds: 300),
@@ -1492,6 +1495,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   bool get debugPlaybackParkedForTesting => _eofRecovery.parked;
 
   @visibleForTesting
+  Duration debugSeekOriginForTesting() => _seekOrigin();
+
+  @visibleForTesting
   Future<void> debugSeekPlaybackForTesting(Duration position) => _seekPlayback(position);
 
   /// The source-switch entry point is otherwise reachable only through the
@@ -1975,7 +1981,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
           serverManager: context.read<MultiServerProvider>().serverManager,
           database: context.read<AppDatabase>(),
         );
-        _playbackDataFuture = playbackResolver.resolve(
+        final resolving = playbackResolver.resolve(
           PlaybackInitializationOptions(
             metadata: _currentMetadata,
             selectedMediaIndex: _effectiveSelectedMediaIndex,
@@ -1999,6 +2005,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
           offlineLibraryMode: false,
           downloadOutranksQuality: _downloadOutranksQuality,
         );
+        _playbackDataFuture = resolving.then((resolved) {
+          if (!mounted) resolved.drop();
+          return resolved;
+        });
         // If MPV setup below throws before `_startPlayback` awaits this,
         // tell Dart we've "handled" the future so it's not reported as an
         // unhandled async error. The later `await` still receives the error.
