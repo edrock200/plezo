@@ -356,6 +356,35 @@ void main() {
     });
   });
 
+  testWidgets('a row that shows a collection can be shuffled', (tester) async {
+    final items = [_titled('a', 'Alpha')];
+    final harness = await _createHarness(items, backend: MediaBackend.silo);
+    Future<void> open() async {
+      await tester.pumpWidget(
+        harness.wrap(
+          HubDetailScreen(
+            key: UniqueKey(),
+            hub: MediaHub(
+              id: 'hub_1',
+              title: 'Hub',
+              type: 'movie',
+              items: items,
+              size: 1,
+              serverId: harness.client.serverId.value,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.byTooltip(t.common.shuffle), findsNothing);
+    harness.client.collection = testMediaItem(id: 'c1', backend: MediaBackend.silo, kind: MediaKind.collection);
+    await open();
+    expect(find.byTooltip(t.common.shuffle), findsOneWidget);
+  });
+
   group('DOWN from the app bar', () {
     // Regression for #2618: DOWN re-focused the remembered card even after the
     // grid had unmounted it. Flutter parks a request on a detached node until it
@@ -602,7 +631,12 @@ class _RecordingLogOutput extends LogOutput {
   void output(OutputEvent event) => levels.add(event.level);
 }
 
-class _PagedHubClient implements MediaServerClient {
+class _PagedHubClient implements MediaServerClient, CollectionRowClient {
+  MediaItem? collection;
+
+  @override
+  Future<MediaItem?> collectionOfRow(MediaHub hub) async => collection;
+
   _PagedHubClient(this.items, {required this.backend});
 
   final List<MediaItem> items;

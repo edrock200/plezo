@@ -20,9 +20,16 @@ import 'silo_request_widgets.dart';
 /// without requests, short queries, failed searches or when every match is
 /// in the library. A sliver.
 class SiloRequestSearchSection extends StatefulWidget {
-  const SiloRequestSearchSection({super.key, required this.query, this.onNavigateLeft});
+  const SiloRequestSearchSection({super.key, required this.query, this.mediaType = allTypes, this.onNavigateLeft});
 
   final String query;
+
+  /// Every type that can be requested.
+  static const allTypes = 'all';
+
+  /// What the search filter leaves to request (Silo Android #1609): [allTypes],
+  /// `movie` or `series`, or null for a filter with nothing to request.
+  final String? mediaType;
 
   /// Left from the first card (the main screen's sidebar).
   final VoidCallback? onNavigateLeft;
@@ -38,6 +45,7 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
   /// Results per Silo client, for the query in [_answeredQuery].
   Map<SiloClient, List<SiloRequestMediaResult>> _results = const {};
   String? _answeredQuery;
+  String? _answeredType;
   Set<SiloClient> _searchedClients = const {};
   int _seq = 0;
   List<SiloClient> _clients = const [];
@@ -70,7 +78,7 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
   @override
   void didUpdateWidget(SiloRequestSearchSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.query.trim() != widget.query.trim()) _search();
+    if (oldWidget.query.trim() != widget.query.trim() || oldWidget.mediaType != widget.mediaType) _search();
   }
 
   @override
@@ -106,14 +114,17 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
   void _search() {
     final query = widget.query.trim();
     final clients = _enabledClients;
-    if (query.length < SiloRequestSearchSection.minQueryLength || clients.isEmpty) {
+    final mediaType = widget.mediaType;
+    if (mediaType == null || query.length < SiloRequestSearchSection.minQueryLength || clients.isEmpty) {
       _seq++;
       _results = const {};
       _answeredQuery = null;
+      _answeredType = null;
       _searchedClients = const {};
       return;
     }
     if (query == _answeredQuery &&
+        mediaType == _answeredType &&
         clients.toSet().containsAll(_searchedClients) &&
         clients.length == _searchedClients.length) {
       return;
@@ -122,16 +133,18 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
     unawaited(() async {
       final answers = await Future.wait([
         for (final client in clients)
-          client.requests.search(query).then<List<SiloRequestMediaResult>>(siloRequestsWithoutLibraryTitles).catchError(
-            (Object e) {
-              appLogger.d('Silo requests: search failed', error: e.runtimeType);
-              return const <SiloRequestMediaResult>[];
-            },
-          ),
+          client.requests
+              .search(query, mediaType: mediaType)
+              .then<List<SiloRequestMediaResult>>(siloRequestsWithoutLibraryTitles)
+              .catchError((Object e) {
+                appLogger.d('Silo requests: search failed', error: e.runtimeType);
+                return const <SiloRequestMediaResult>[];
+              }),
       ]);
       if (!mounted || seq != _seq) return;
       setState(() {
         _answeredQuery = query;
+        _answeredType = mediaType;
         _searchedClients = clients.toSet();
         _results = {
           for (final (i, client) in clients.indexed)
@@ -159,14 +172,25 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (_results.isEmpty || _answeredQuery != widget.query.trim()) {
+    // Until a new filter's own answer arrives, what fits it of the last one.
+    final shown = {
+      for (final MapEntry(key: client, value: results) in _results.entries)
+        if ([
+              for (final result in results)
+                if (widget.mediaType == SiloRequestSearchSection.allTypes || result.mediaType == widget.mediaType)
+                  result,
+            ]
+            case final matching when matching.isNotEmpty)
+          client: matching,
+    };
+    if (shown.isEmpty || _answeredQuery != widget.query.trim()) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
     final named = _clients.length > 1;
     final theme = Theme.of(context);
     return SliverList.list(
       children: [
-        for (final MapEntry(key: client, value: results) in _results.entries) ...[
+        for (final MapEntry(key: client, value: results) in shown.entries) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
             child: Text(

@@ -4,6 +4,9 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: shuffle a collection from its row:** open the full page of a collection row on Home or in a library, and it now has *Shuffle*, like the collection's own page.
+- **Silo: "Available to request" in Search follows the filter you pick:** movies under *Movies*, series under *TV Shows*, and nothing under filters such as *People* or *Episodes*. Before, it always showed both.
+
 ## silo-preview-2.96.0
 
 Released 2026-12-26. Android and Windows.

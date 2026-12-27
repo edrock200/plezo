@@ -116,6 +116,7 @@ class SiloClient
         DownloadCompletionRecorder,
         PersonalRecommendationsClient,
         HomeWatchStateClient,
+        CollectionRowClient,
         MembershipListsClient,
         PlaybackSessionRestartGuard,
         SeekReanchorSupport,
@@ -2816,6 +2817,44 @@ class SiloClient
   static String? _nonEmpty(Object? value) {
     final text = value?.toString().trim();
     return text == null || text.isEmpty ? null : text;
+  }
+
+  /// Section reads don't name the collection, so it comes from the profile's
+  /// layout of the page the row is on (Silo Android #1593).
+  @override
+  Future<MediaItem?> collectionOfRow(MediaHub hub) async {
+    if (isOfflineMode || !_isCollectionTitlesRow({'section_type': hub.identifier})) return null;
+    final row = _hubCatalogParams(hub.id);
+    if (row == null) return null;
+    final libraryId = row['library_id'] as String?;
+    try {
+      final layout = await _api.getJson(
+        '/api/v2/profile/sections/settings',
+        query: {'scope': row['scope'], 'library_id': ?libraryId},
+      );
+      final items = layout['items'];
+      for (final setting in items is List ? items : const <Object?>[]) {
+        if (setting is! Map || setting['id']?.toString() != row['section_id']) continue;
+        final config = setting['config'];
+        if (setting['hidden'] == true || config is! Map) return null;
+        // A row that names both shows the personal one, as the server decides it.
+        final personal = _nonEmpty(config['user_collection_id']);
+        final id = personal ?? _nonEmpty(config['library_collection_id']);
+        if (id == null) return null;
+        // Not [_mapCollection]: this knows only the title, not the card.
+        return MediaItem.silo(
+          id: _collectionId(libraryId ?? _anyLibrary, id, personal: personal != null),
+          kind: MediaKind.collection,
+          title: hub.title,
+          libraryId: libraryId,
+          serverId: serverId,
+          serverName: serverName,
+        );
+      }
+    } catch (e) {
+      appLogger.d('SiloClient: the collection of a row is unavailable', error: e.runtimeType);
+    }
+    return null;
   }
 
   /// A collection card ([libraryId] [_anyLibrary] for one opened from Home,

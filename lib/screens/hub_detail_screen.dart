@@ -10,6 +10,7 @@ import '../media/media_hub.dart';
 import '../media/media_item.dart';
 import '../media/media_server_client.dart';
 import '../media/media_sort.dart';
+import '../services/media_list_playback_launcher.dart';
 import '../services/settings_service.dart';
 import '../widgets/settings_builder.dart';
 import '../widgets/system_bottom_inset.dart';
@@ -71,6 +72,9 @@ class _HubDetailScreenState extends State<HubDetailScreen>
   bool _usesPaginatedLoader = false;
   bool _nextHubPageCheckScheduled = false;
 
+  /// The collection this row shows, once known: its titles can be shuffled.
+  MediaItem? _collection;
+
   late final ContinuationPaginationCoordinator<MediaItem> _continuation = ContinuationPaginationCoordinator<MediaItem>(
     loadPage: _fetchContinuationPage,
     onPage: _applyContinuationPage,
@@ -90,7 +94,24 @@ class _HubDetailScreenState extends State<HubDetailScreen>
   List<FocusableAction> getAppBarActions() {
     return [
       FocusableAction(icon: Symbols.swap_vert_rounded, tooltip: t.libraries.sort, onPressed: _showSortBottomSheet),
+      if (_collection case final collection? when hasItems)
+        FocusableAction(
+          icon: Symbols.shuffle_rounded,
+          tooltip: t.common.shuffle,
+          onPressed: () => MediaListPlaybackLauncher.forItem(
+            context,
+            collection,
+          ).launchFromCollectionOrPlaylist(item: collection, shuffle: true),
+        ),
     ];
+  }
+
+  Future<void> _findCollection() async {
+    final serverId = widget.hub.serverId;
+    final client = serverId == null ? null : context.tryGetMediaClientForServer(ServerId(serverId));
+    if (client is! CollectionRowClient) return;
+    final collection = await (client as CollectionRowClient).collectionOfRow(widget.hub);
+    if (mounted) setState(() => _collection = collection);
   }
 
   FocusNode _focusNodeForIndex(int index) => focusNodeForIndex(
@@ -110,6 +131,7 @@ class _HubDetailScreenState extends State<HubDetailScreen>
       _loadMoreItems();
     }
     _loadSorts();
+    unawaited(_findCollection());
     autoFocusFirstItemAfterLoad();
   }
 
@@ -485,6 +507,7 @@ class _HubDetailScreenState extends State<HubDetailScreen>
   @override
   void refresh() {
     _loadMoreItems();
+    unawaited(_findCollection());
   }
 
   @override

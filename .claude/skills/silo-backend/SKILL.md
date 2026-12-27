@@ -701,6 +701,11 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   Not ported: the "Part of …" link on a folded episode's own page, Silo's per-episode
   machine-translation labels on later tabs, TV hero tabs. Tests: `silo_episode_range_test.dart`.
 
+- **2.97.0 (Silo Android d0b3b4335..8041c26c4):** a collection row's full page has Shuffle (#1593): section reads don't
+  name the collection, so `SiloClient.collectionOfRow` (`CollectionRowClient`) finds it in `GET /profile/sections/settings`
+  (`scope=home`, or `library` + `library_id`; `config.user_collection_id` wins over `library_collection_id`; hidden rows
+  none). `SiloRequestSearchSection.mediaType` follows Search's filter (#1609). Not ported: their player's TrueHD / PGS
+  fixes (Plezilo's player is its own), badge drawing speed-ups and layout changes.
 - **2.93.0 (Silo Android 569c4123c..0747f0a28):** HDR / DV come from `video_tracks[]` (`dolby_vision`, `dv_profile`,
   `hdr`, `hdr_format`) with the version's `hdr` as fallback (`_videoStream`, #1329). Silo library tabs read again in
   place on return, at most every 10 s (`BaseLibraryTabState._refreshAfterReturn`, #1358; Silo only). The Calendar view

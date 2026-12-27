@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/library_query.dart';
@@ -319,6 +320,29 @@ void main() {
             ],
           });
         }
+        if (path.endsWith('/profile/sections/settings')) {
+          return _json({
+            'items': [
+              {'id': 'latest', 'section_type': 'recently_added', 'config': <String, dynamic>{}},
+              {
+                'id': 'picks',
+                'section_type': 'library_collection',
+                'config': {'library_collection_id': 'c1', 'user_collection_id': ''},
+              },
+              {
+                'id': 'mine',
+                'section_type': 'user_collection',
+                'config': {'library_collection_id': 'c1', 'user_collection_id': 'u1'},
+              },
+              {
+                'id': 'gone',
+                'section_type': 'collection',
+                'hidden': true,
+                'config': {'library_collection_id': 'c2'},
+              },
+            ],
+          });
+        }
         if (path.endsWith('/api/v2/catalog')) {
           return _json({
             'items': [_movie('movie:paged')],
@@ -371,6 +395,35 @@ void main() {
       expect(target.metadata.id, 'series:9');
       expect(target.initialEpisodeId, 'episode:9');
       expect(SiloLibraryScope.openLibraryOf(target.metadata), '4');
+    });
+
+    test("a collection row's page knows its collection, so it can be shuffled (#1593)", () async {
+      final c = client();
+      MediaHub row(String id, {String type = 'collection'}) =>
+          MediaHub(id: id, identifier: type, title: 'Picks', type: 'movie', items: const []);
+      final picks = (await c.collectionOfRow(row('library:4:picks')))!;
+      expect(picks.kind, MediaKind.collection);
+      expect(picks.title, 'Picks');
+      expect(requests.single.url.queryParameters, {'scope': 'library', 'library_id': '4'});
+      requests.clear();
+      final titles = await c.fetchPlayableDescendants(picks.id);
+      expect(titles.single.id, 'movie:paged');
+      expect(requests.single.url.queryParameters, containsPair('source', 'library_collection'));
+      expect(requests.single.url.queryParameters, containsPair('collection_id', 'c1'));
+
+      requests.clear();
+      final mine = (await c.collectionOfRow(row('home:mine')))!;
+      expect(requests.single.url.queryParameters, {'scope': 'home'});
+      requests.clear();
+      await c.fetchPlayableDescendants(mine.id);
+      expect(requests.single.url.queryParameters, containsPair('source', 'user_collection'));
+      expect(requests.single.url.queryParameters, containsPair('collection_id', 'u1'));
+
+      expect(await c.collectionOfRow(row('home:gone')), isNull, reason: 'hidden');
+      expect(await c.collectionOfRow(row('home:unlisted')), isNull);
+      requests.clear();
+      expect(await c.collectionOfRow(row('home:latest', type: 'recently_added')), isNull);
+      expect(requests, isEmpty);
     });
 
     test('a library page, its rows and their pages open titles in it, except a collection row', () async {

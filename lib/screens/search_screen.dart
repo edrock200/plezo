@@ -452,6 +452,15 @@ class _SearchScreenState extends State<SearchScreen>
     _filteredResults = null;
   }
 
+  /// What "Available to request" offers under the selected filter: only
+  /// movies and series can be requested.
+  String? get _requestMediaType => switch (_selectedFilter) {
+    _AllResults() => SiloRequestSearchSection.allTypes,
+    _KindResults(kind: MediaKind.movie) => 'movie',
+    _KindResults(kind: MediaKind.show) => 'series',
+    _KindResults() || _PeopleResults() => null,
+  };
+
   FocusNode _chipFocusNode(_SearchFilter filter) => switch (filter) {
     _AllResults() => _allChipFocusNode,
     _KindResults(:final kind) => _kindChipFocusNodes.putIfAbsent(
@@ -626,7 +635,11 @@ class _SearchScreenState extends State<SearchScreen>
             ] else ...[
               if (_showFilterChips) _buildFilterChips(),
               _buildResultsList(context),
-              SiloRequestSearchSection(query: lastSearchedQuery, onNavigateLeft: _navigateToSidebar),
+              SiloRequestSearchSection(
+                query: lastSearchedQuery,
+                mediaType: _requestMediaType,
+                onNavigateLeft: _navigateToSidebar,
+              ),
             ],
           ],
         ),

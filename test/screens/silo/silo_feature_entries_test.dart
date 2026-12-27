@@ -75,6 +75,7 @@ class _FakeSilo {
   int deleteStatus = 204;
   final paths = <String>[];
   final posts = <String>[];
+  final searchTypes = <String?>[];
   final deletes = <String>[];
   final _removed = <String>{};
 
@@ -131,6 +132,7 @@ class _FakeSilo {
           if (removeSupported) 'remove_failed_supported': true,
         });
       case '/api/v2/requests/search':
+        searchTypes.add(request.url.queryParameters['media_type']);
         return _json({
           'page': 1,
           'total_pages': 1,
@@ -541,6 +543,38 @@ void main() {
       expect(find.text(t.siloRequests.availableToRequest), findsOneWidget);
       expect(find.text('Starfall'), findsOneWidget);
       expect(find.text('Northern Lights'), findsNothing);
+    });
+
+    testWidgets('follows the search filter (#1609)', (tester) async {
+      final silo = _FakeSilo();
+      final client = silo.client('srv-1');
+      await tester.runAsync(() => client.requests.refreshStatus());
+      final servers = testMultiServer(clients: [client]).provider;
+      Future<void> pump(String? mediaType) async {
+        await tester.pumpWidget(
+          _app(
+            servers,
+            Scaffold(
+              body: CustomScrollView(
+                slivers: [SiloRequestSearchSection(query: 'star', mediaType: mediaType)],
+              ),
+            ),
+          ),
+        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pumpAndSettle();
+      }
+
+      await pump('movie');
+      expect(find.text('Starfall'), findsOneWidget);
+      await pump('series');
+      expect(find.text(t.siloRequests.availableToRequest), findsNothing, reason: 'the only series is in the library');
+      expect(silo.searchTypes, ['movie', 'series']);
+      await pump(null);
+      expect(find.text(t.siloRequests.availableToRequest), findsNothing);
+      expect(silo.searchTypes, hasLength(2), reason: 'nothing to request under this filter');
+      await pump(SiloRequestSearchSection.allTypes);
+      expect(find.text('Starfall'), findsOneWidget);
     });
 
     testWidgets('absent while requests are off, and for one-letter queries', (tester) async {

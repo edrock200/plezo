@@ -1013,6 +1013,14 @@ extension MediaServerClientLiveTv on MediaServerClient {
   LiveTvDvrSupport? get liveTvDvr => capabilities.liveTvDvr ? liveTv.dvr : null;
 }
 
+/// Optional capability for clients whose rows can show the titles of one
+/// collection.
+abstract interface class CollectionRowClient {
+  /// The collection whose titles [hub] shows, or null for any other row and
+  /// when it cannot be told. Never throws.
+  Future<MediaItem?> collectionOfRow(MediaHub hub);
+}
+
 /// Optional capability for clients whose server keeps a session for every
 /// playback it was asked to prepare.
 abstract interface class UnplayedSessionClient {
