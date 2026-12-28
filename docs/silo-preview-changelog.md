@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.98.0
+
+Released 2026-12-28. Android and Windows.
+
 - **Dolby Vision recordings and other `.ts` files with sound but no picture now play:** on Android, some of these files hide the picture from Plezilo's main player. Plezilo now notices and switches to its second player. *(every server type)*
 - **Smoother video with ALAC (Apple Lossless) sound in MKV files:** on Android, the picture could stutter with some of these files. *(every server type)*
 
