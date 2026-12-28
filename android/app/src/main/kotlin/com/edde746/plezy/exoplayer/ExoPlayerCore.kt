@@ -101,6 +101,20 @@ interface ExoPlayerDelegate : com.edde746.plezy.shared.PlayerDelegate {
   ): Boolean = false
 }
 
+/**
+ * Whether [tracks] come from an MPEG-TS file and hold sound but no picture.
+ *
+ * media3 drops Dolby Vision video that a transport stream carries as private
+ * data (registered as `DOVI`): it then plays the sound over a black screen and
+ * reports no error. mpv reads it.
+ */
+internal fun transportStreamLacksVideo(tracks: Tracks, isLive: Boolean): Boolean {
+  if (isLive || tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }) return false
+  return tracks.groups.any { group ->
+    group.type == C.TRACK_TYPE_AUDIO && group.getTrackFormat(0).containerMimeType == MimeTypes.VIDEO_MP2T
+  }
+}
+
 internal fun playbackMimeType(isLive: Boolean): String? = if (isLive) MimeTypes.APPLICATION_M3U8 else null
 
 @OptIn(UnstableApi::class)
@@ -2890,6 +2904,17 @@ class ExoPlayerCore(private val activity: Activity) :
     val uri = currentMediaUri ?: return
     val hasAnyVideoGroup = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
     val hasSelectedVideo = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+    if (transportStreamLacksVideo(tracks, currentMediaIsLive)) {
+      emitLog("warn", "fallback", "Transport stream without a video track media3 can read")
+      requestFormatFallback(
+        mediaGeneration = mediaGeneration,
+        uri = uri,
+        positionMs = effectivePosition,
+        playWhenReady = exoPlayer?.playWhenReady ?: true,
+        errorMessage = "No video track found in the transport stream"
+      )
+      return
+    }
     if (!hasAnyVideoGroup || hasSelectedVideo) return
 
     if (retryWithDvConversion("video track not selected")) return

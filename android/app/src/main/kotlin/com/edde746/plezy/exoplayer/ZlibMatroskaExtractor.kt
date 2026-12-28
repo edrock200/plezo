@@ -70,6 +70,7 @@ class ZlibMatroskaExtractor(
 
   private var zlibOutput: ZlibExtractorOutputWrapper? = null
   private var latmOutput: LatmExtractorOutputWrapper? = null
+  private var alacOutput: AlacLaceExtractorOutputWrapper? = null
   private var currentTrackUsesZlib = false
 
   /** Track numbers whose blocks are inflated before the parent parses them. */
@@ -94,7 +95,9 @@ class ZlibMatroskaExtractor(
     // LATM layers (zlib outermost so inflation runs before LATM parsing).
     if (id == ID_SEGMENT && zlibOutput == null) {
       val currentOutput = matroskaExtractorOutputField.get(this) as ExtractorOutput
-      val latmWrapper = LatmExtractorOutputWrapper(currentOutput)
+      val alacWrapper = AlacLaceExtractorOutputWrapper(currentOutput)
+      alacOutput = alacWrapper
+      val latmWrapper = LatmExtractorOutputWrapper(alacWrapper)
       latmOutput = latmWrapper
       val wrapper = ZlibExtractorOutputWrapper(latmWrapper)
       zlibOutput = wrapper
@@ -171,6 +174,7 @@ class ZlibMatroskaExtractor(
   }
 
   override fun seek(position: Long, timeUs: Long) {
+    alacOutput?.resetTracks()
     latmOutput?.resetTracks()
     zlibOutput?.resetTracks()
     super.seek(position, timeUs)
