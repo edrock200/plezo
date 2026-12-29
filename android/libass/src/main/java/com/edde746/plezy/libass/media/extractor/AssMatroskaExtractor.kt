@@ -86,9 +86,11 @@ open class AssMatroskaExtractor(
           )
         }
 
-        val attachmentName = requireNotNull(currentAttachmentName)
-        val attachmentMime = requireNotNull(currentAttachmentMime)
-        if (attachmentMime !in fontMimeTypes) {
+        // An attachment without a name or type cannot be a font we load, and
+        // must not stop the film.
+        val attachmentName = currentAttachmentName
+        val attachmentMime = currentAttachmentMime
+        if (attachmentName == null || attachmentMime == null || attachmentMime !in fontMimeTypes) {
           input.skipFully(contentSize)
           return
         }

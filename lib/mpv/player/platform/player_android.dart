@@ -490,11 +490,13 @@ class PlayerAndroid extends PlayerBase {
 
   /// Raw mpv commands don't apply to the ExoPlayer backend. Every command
   /// dispatched through the [Player] interface ('change-list', 'drop-buffers',
-  /// 'sub-seek', 'screenshot') targets an mpv core and has always been a
-  /// silent no-op here — including in the native MPV fallback mode.
+  /// 'sub-seek', 'screenshot') targets an mpv core and is a silent no-op here,
+  /// except 'drop-buffers' in the native MPV fallback: the refresh after a
+  /// display switch waits for the restart it causes.
   @override
-  // ignore: no-empty-block - deliberate no-op, mpv commands target the mpv backend
-  Future<void> command(List<String> args) async {}
+  Future<void> command(List<String> args) async {
+    if (_usingMpvFallback && args.firstOrNull == 'drop-buffers') await invoke('dropBuffers');
+  }
 
   /// Apply subtitle styling to the native ExoPlayer layer.
   ///

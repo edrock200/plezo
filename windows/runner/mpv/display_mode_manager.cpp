@@ -11,7 +11,7 @@ namespace mpv {
 
 namespace {
 
-constexpr wchar_t kRegistryPath[] = L"Software\\Plezy\\DisplayModeOverride";
+constexpr wchar_t kRegistryPath[] = L"Software\\Plezilo\\DisplayModeOverride";
 constexpr wchar_t kRegVersion[] = L"Version";
 constexpr DWORD kRecoveryVersion = 1;
 constexpr wchar_t kRegModeDeviceName[] = L"ModeDeviceName";

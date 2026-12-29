@@ -150,6 +150,7 @@ class ExoPlayerPlugin :
   // last configured value or it loses the fork's P7/P5 handling entirely.
   private var dvConversionMode = "auto"
   private var currentExternalSubtitles: List<Map<String, Any?>>? = null
+  private var currentIsLive = false
 
   // FlutterPlugin
 
@@ -183,6 +184,7 @@ class ExoPlayerPlugin :
     inFlightOpen?.error("NOT_INITIALIZED", "Player session ended before media could open")
     inFlightOpen = null
     currentExternalSubtitles = null
+    currentIsLive = false
     pendingMpvProperties.clear()
     audioPassthroughRequested = false
     dvConversionMode = "auto"
@@ -243,6 +245,7 @@ class ExoPlayerPlugin :
       "play" -> handlePlay(result)
       "pause" -> handlePause(result)
       "stop" -> handleStop(result)
+      "dropBuffers" -> handleDropBuffers(result)
       "seek" -> handleSeek(call, result)
       "setStreamHeaders" -> handleSetStreamHeaders(call, result)
       "setVolume" -> handleSetVolume(call, result)
@@ -431,6 +434,7 @@ class ExoPlayerPlugin :
     )
     terminalEventGeneration = null
     currentExternalSubtitles = request.externalSubtitles
+    currentIsLive = request.isLive
 
     if (fallbackInProgress) {
       pendingOpen?.let(::completeSupersededOpen)
@@ -881,6 +885,12 @@ class ExoPlayerPlugin :
       playerCore?.pause()
       result.success(null)
     } ?: result.success(null)
+  }
+
+  /** mpv's `drop-buffers`, for a live stream in the mpv fallback after a display switch. */
+  private fun handleDropBuffers(result: MethodChannel.Result) {
+    if (usingMpvFallback) mpvCore?.command(arrayOf("drop-buffers"))
+    result.success(null)
   }
 
   private fun handleStop(result: MethodChannel.Result) {
@@ -1477,7 +1487,7 @@ class ExoPlayerPlugin :
       startPositionMs = positionMs,
       hasStartPosition = positionMs > 0L,
       autoPlay = playWhenReady,
-      isLive = false,
+      isLive = currentIsLive,
       externalSubtitles = currentExternalSubtitles?.map { it.toMap() },
       // The mpv fallback core paces frames itself; the rate only gates ExoPlayer tunneling.
       contentFrameRate = -1f,
