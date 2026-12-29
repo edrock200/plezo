@@ -483,6 +483,16 @@ class ExoPlayerPlugin :
         request.error("NOT_INITIALIZED", "ExoPlayer is not initialized")
         return@runOnUiThread
       }
+      if (isLive && isTransportStreamUrl(uri)) {
+        // Opened as HLS it could only fail, at the cost of a second connection
+        // (IPTV accounts often allow one).
+        pendingOpen = request
+        if (!onFormatUnsupported(request.mediaGeneration, uri, headers, startPositionMs, autoPlay, "live transport stream")) {
+          pendingOpen = null
+          request.error("NO_ACTIVITY", "Activity not available")
+        }
+        return@runOnUiThread
+      }
       core.open(
         uri = uri,
         headers = headers,

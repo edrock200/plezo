@@ -664,7 +664,9 @@ class PlayerNative extends PlayerBase {
     // (`loadfile <url> append -1 opt=val`), exactly like open() passes
     // sub-files. `gapless-audio=weak` splices the armed entry into the
     // running audio stream when formats match.
-    final args = ['loadfile', loadUri, 'append', '-1', _httpHeaderFieldsLoadfileOption(headers)];
+    // `start` of a track resumed part-way is global: the next one must not
+    // begin there too.
+    final args = ['loadfile', loadUri, 'append', '-1', 'start=none,${_httpHeaderFieldsLoadfileOption(headers)}'];
     try {
       await command(args);
     } catch (e) {

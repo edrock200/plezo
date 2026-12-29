@@ -60,6 +60,7 @@ class _SyncRulesScreenState extends State<SyncRulesScreen> {
                       final entry = syncRules.entries.elementAt(index);
                       final rule = entry.value;
                       return _SyncRuleTile(
+                        key: ValueKey(entry.key),
                         rule: rule,
                         metadata: downloadProvider.metadata,
                         downloadProvider: downloadProvider,
@@ -94,6 +95,7 @@ class _SyncRuleTile extends StatefulWidget {
   final bool autofocus;
 
   const _SyncRuleTile({
+    super.key,
     required this.rule,
     required this.metadata,
     required this.downloadProvider,

@@ -4,7 +4,7 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
-Another full check of the app, in four parts. These are mostly fixes.
+Another full check of the app, this time of nearly every file. These are mostly fixes.
 
 - **IPTV:**
   - When your provider answers with an error page, your channel list is kept. Before, the page's text could replace the channels.
@@ -15,10 +15,18 @@ Another full check of the app, in four parts. These are mostly fixes.
   - Movies and series from hidden or locked categories no longer show in *Continue Watching*.
   - A channel you match to the guide by hand gets its programmes right away.
   - Series recordings also work for channels in locked groups, and one channel is not recorded twice at the same time.
+  - *(Android, with ExoPlayer on)* Channels start without a failed first try, which could use up your provider's only connection.
+  - *Search the guide* also jumps to a channel outside the group you picked.
+  - A channel without a guide starts without waiting for your provider's.
+  - Logging out removes the source's channels, reminders and recordings from the device.
+  - *(TV)* You can always get back to the groups and the channel list with the remote. In the player's channel list, Right goes to the buttons above it.
+- **Live TV:** when a server does not answer, its channels and programmes stay on screen instead of "No channels". Buttons in the programme details no longer run off narrow screens, and a number in the recording options can be cleared and typed again.
+- **Home stays put** while it is refreshed in the background: the rows no longer disappear, and your place is kept. When one server does not answer, its *Continue Watching* titles stay.
+- **Libraries** no longer goes blank when the library you had open is gone, and *(TV)* *Retry* can be reached with the remote.
 - **Default subtitles are followed when the server converts the video.** Before, the server's own choice could be drawn into the picture. *(Plex, Jellyfin and Emby)*
-- **Downloads:** cancelling a download with several files no longer leaves files behind, and a download deleted at the last moment stays deleted.
+- **Downloads:** cancelling a download with several files no longer leaves files behind, and a download deleted at the last moment stays deleted. *Resume* and *Retry* say so when the server is not connected. A "keep synced" rule is not saved when the download is refused on mobile data. Watched changes made offline are tried again until the server takes them.
 - **Android: calls and other apps' sound:** after another app took the sound while Plezilo was paused, playing again pauses the other app, and calls pause Plezilo again.
-- **Music:** playing the last track again after it ended counts as played.
+- **Music:** pressing Play while the server can't be reached keeps your queue and its place; before, the queue was lost. Removing the playing track while paused no longer starts the next one. After a song resumed part-way, the next one starts at its beginning. Playing the last track again after it ended counts as played.
 - **Tofa:**
   - Deleted downloads are removed from the server's list too.
   - Posters no longer stay blank after a short connection problem.
@@ -26,6 +34,8 @@ Another full check of the app, in four parts. These are mostly fixes.
   - With a remote, buttons keep their focus after you press them.
 - **Silo and Tofa:** switching profiles at the wrong moment no longer signs you out.
 - **Silo: "Sign in from a phone"** appears on the phone also when Wi-Fi was not ready when you opened the screen.
+- **Episodes and seasons without a title** no longer break the show's page.
+- **Imported shaders** can be deleted with a remote: hold OK on the shader.
 - **Fewer dead ends:** *Shuffle* on a library and *Rate* are only shown where the server supports them.
 
 ## silo-preview-2.98.0

@@ -16,4 +16,11 @@ class PlaybackMimeTypeTest {
   fun nonLivePlaybackUsesNormalSourceInference() {
     assertNull(playbackMimeType(isLive = false))
   }
+
+  @Test
+  fun rawTransportStreamsAreNotPlaylists() {
+    assertEquals(true, isTransportStreamUrl("http://tv.example/live/u/p/7.ts?token=a"))
+    assertEquals(false, isTransportStreamUrl("https://tv.example/live/7.m3u8"))
+    assertEquals(false, isTransportStreamUrl("https://tv.example/start?file=7.ts"))
+  }
 }

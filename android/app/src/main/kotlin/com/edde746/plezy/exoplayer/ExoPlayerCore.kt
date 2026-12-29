@@ -118,6 +118,9 @@ internal fun transportStreamLacksVideo(tracks: Tracks, isLive: Boolean): Boolean
   }
 }
 
+/** Whether [url] names a raw MPEG-TS stream (most IPTV channels), not a playlist. */
+internal fun isTransportStreamUrl(url: String): Boolean = url.substringBefore('?').substringBefore('#').endsWith(".ts", ignoreCase = true)
+
 internal fun playbackMimeType(isLive: Boolean): String? = if (isLive) MimeTypes.APPLICATION_M3U8 else null
 
 @OptIn(UnstableApi::class)
@@ -2816,7 +2819,7 @@ class ExoPlayerCore(private val activity: Activity) :
       .setMediaId(currentMediaGeneration.toString())
       .setUri(uri)
 
-    // Every Live TV backend negotiates HLS before opening the native player.
+    // Live TV is HLS here: a raw transport stream goes to mpv (isTransportStreamUrl).
     // Pin the MIME type so tokenized manifests never fall back to progressive
     // extension sniffing, and so initial opens and recovery use one source path.
     playbackMimeType(currentMediaIsLive)?.let(mediaItemBuilder::setMimeType)

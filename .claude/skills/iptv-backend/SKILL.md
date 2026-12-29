@@ -363,3 +363,10 @@ own AUMID/GUID; iOS sets the `UNUserNotificationCenter` delegate in `AppDelegate
 - Widget-test pitfall: futures created outside the test's fake-async zone (in `setUp`) never complete inside
   `testWidgets`; `LiveChannelZapper` therefore creates its queue lazily. DB work in widget tests needs
   `tester.runAsync`.
+
+## From the full review (2.99.0)
+- Android with ExoPlayer on: a live `.ts` address goes straight to mpv (`isTransportStreamUrl`, `ExoPlayerPlugin.handleOpen`); every
+  other live address is opened as HLS. Tuning waits at most 1 s for a provider's guide (`nowNext(wait:)`).
+- Lists built lazily (group chips, channel rows, the mini guide) have no node to focus out of view: scroll first, focus next frame.
+- A Live TV read that fails throws (Jellyfin `_fetchItemsArray`, Plex `_throwIfAllFailed`); the screen keeps that server's old rows.
+- Log out runs `IptvSourceCleanup.remove` for every source (`logoutAllProfiles`).

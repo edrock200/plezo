@@ -1400,6 +1400,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
                   ],
                 ],
               ),
+              // The bin is out of a remote's reach.
+              onLongPress: isCustom ? () => unawaited(_deleteCustomShader(shaderProvider, preset)) : null,
               onTap: () async {
                 // Disable ambient lighting when selecting a shader
                 if (preset.type != ShaderPresetType.none && _state.isAmbientLightingEnabled) {
