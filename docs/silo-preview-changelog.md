@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.99.0
+
+Released 2026-12-29. Android and Windows.
+
 Another full check of the app, this time of nearly every file. These are mostly fixes.
 
 - **IPTV:**
