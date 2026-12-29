@@ -25,6 +25,7 @@ import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -624,13 +625,14 @@ class ExoPlayerCore(private val activity: Activity) :
       audioFocusManager = AudioFocusManager(
         context = activity,
         handler = handler,
-        onPause = { if (isInitialized) exoPlayer?.pause() },
-        // Not from the background: the sound would start with no picture.
-        onResume = {
-          val visible = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
-          if (isInitialized && visible) exoPlayer?.play()
+        onPause = {
+          // Or a stream still loading would start over the call once it is ready.
+          pendingPlayWhenReady = null
+          if (isInitialized) exoPlayer?.pause()
         },
-        isPaused = { exoPlayer?.isPlaying != true },
+        onResume = { resumeAfterFocusGain() },
+        // The intent, not isPlaying: a film that was rebuffering resumes too.
+        isPaused = { exoPlayer?.playWhenReady != true },
         log = { emitLog("debug", "audio", it) }
       )
       frameRateManager = FrameRateManager(
@@ -3591,6 +3593,7 @@ class ExoPlayerCore(private val activity: Activity) :
     persistRuntimePlaybackDiagnostics()
     handler.removeCallbacks(audioBounceTimeout)
     pendingStartPositionMs = startPositionMs
+    resumeWhenVisible = false
     pendingPlayWhenReady = autoPlay
     applyTrackSelectorPolicy(
       reason = "open",
@@ -3861,13 +3864,42 @@ class ExoPlayerCore(private val activity: Activity) :
     return true
   }
 
+  /** Set while a resume waits for the activity to be on screen again. */
+  private var resumeWhenVisible = false
+
+  /**
+   * Another app gave the sound back. In the background it would start with no
+   * picture, so the resume waits until the activity is shown.
+   */
+  private fun resumeAfterFocusGain() {
+    if (!isInitialized) return
+    val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+    if (lifecycle == null || lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+      exoPlayer?.play()
+      return
+    }
+    if (resumeWhenVisible) return
+    resumeWhenVisible = true
+    lifecycle.addObserver(object : LifecycleEventObserver {
+      override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+        if (event != Lifecycle.Event.ON_START && event != Lifecycle.Event.ON_DESTROY) return
+        source.lifecycle.removeObserver(this)
+        val resume = resumeWhenVisible && event == Lifecycle.Event.ON_START
+        resumeWhenVisible = false
+        if (resume && isInitialized && !disposing) exoPlayer?.play()
+      }
+    })
+  }
+
   fun play() {
+    resumeWhenVisible = false
     pendingPlayWhenReady = null
     audioFocusManager?.let { if (it.wasTaken) it.requestAudioFocus() }
     exoPlayer?.play()
   }
 
   fun pause() {
+    resumeWhenVisible = false
     pendingPlayWhenReady = null
     audioFocusManager?.forgetResume()
     exoPlayer?.pause()
