@@ -1656,6 +1656,8 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
     Duration? position,
   }) async {
     final url = await streamUrlFor(item);
+    // The position the player returns is stored with the item's title and poster.
+    if (url != null) _playing[item.id] = item;
     return url == null ? null : ExternalPlaybackTarget(url: url);
   }
 }

@@ -336,7 +336,7 @@ class GuideTabState extends State<GuideTab>
   void didUpdateWidget(GuideTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.channels, widget.channels)) {
-      _programsByChannelScope = _indexProgramsByChannel(_programs, widget.channels);
+      _programsByChannelScope = indexLiveTvProgramsByChannel(_programs, widget.channels);
     }
     if (widget.channels.isNotEmpty && _gridChannelIndex >= widget.channels.length) {
       _gridChannelIndex = widget.channels.length - 1;
@@ -512,7 +512,7 @@ class GuideTabState extends State<GuideTab>
 
       if (!_isCurrentProgramLoad(loadGeneration)) return;
       final shouldFocus = _pendingFocus;
-      final programsByChannelScope = _indexProgramsByChannel(allPrograms, widget.channels);
+      final programsByChannelScope = indexLiveTvProgramsByChannel(allPrograms, widget.channels);
       final pendingJumpChannel = _pendingJumpChannel;
       final pendingJumpProgram = _pendingJumpProgram;
       _pendingJumpChannel = null;
@@ -745,29 +745,6 @@ class GuideTabState extends State<GuideTab>
         );
       }
     });
-  }
-
-  Map<String, List<LiveTvProgram>> _indexProgramsByChannel(List<LiveTvProgram> programs, List<LiveTvChannel> channels) {
-    final programsByIdentifier = <String, List<LiveTvProgram>>{};
-    for (final program in programs) {
-      final identifier = program.channelIdentifier?.trim();
-      if (identifier == null || identifier.isEmpty) continue;
-      (programsByIdentifier[identifier] ??= []).add(program);
-    }
-
-    final indexed = <String, List<LiveTvProgram>>{};
-    for (final channel in channels) {
-      final candidates = <LiveTvProgram>{};
-      candidates.addAll(programsByIdentifier[channel.key] ?? const []);
-      final identifier = channel.identifier;
-      if (identifier != null && identifier != channel.key) {
-        candidates.addAll(programsByIdentifier[identifier] ?? const []);
-      }
-      final matching = candidates.where((program) => liveTvProgramMatchesChannel(program, channel)).toList()
-        ..sort((a, b) => (a.beginsAt ?? 0).compareTo(b.beginsAt ?? 0));
-      indexed[liveTvChannelScopeKey(channel)] = matching;
-    }
-    return indexed;
   }
 
   List<LiveTvProgram> _getProgramsForChannel(LiveTvChannel channel) {

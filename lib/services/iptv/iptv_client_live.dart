@@ -214,7 +214,7 @@ extension IptvClientLive on IptvClient {
 
   /// Now and next on [channelId]: from the stored guide, else (Xtream) the
   /// provider's short guide.
-  Future<IptvNowNext> nowNext(String channelId, {DateTime? at}) async {
+  Future<IptvNowNext> nowNext(String channelId, {DateTime? at, Duration wait = const Duration(seconds: 8)}) async {
     // Only the channel's own fields are needed: no shown-list build.
     final shown = _warmChannels?.byId[channelId] ?? await _anyChannel(channelId);
     if (shown == null) return (now: null, next: null);
@@ -226,10 +226,7 @@ extension IptvClientLive on IptvClient {
     if (stored != null) return stored;
     // Nothing stored: the provider's per-channel guide (Xtream), stored for
     // the next time; waited for briefly here (a banner or list row).
-    final filled = await _guideFallback
-        .ensure(ch)
-        .timeout(const Duration(seconds: 8), onTimeout: () => false)
-        .catchError((_) => false);
+    final filled = await _guideFallback.ensure(ch).timeout(wait, onTimeout: () => false).catchError((_) => false);
     if (filled && epg != null) return await _storedNowNext(epg, now, shift) ?? (now: null, next: null);
     return (now: null, next: null);
   }
@@ -334,7 +331,8 @@ extension IptvClientLive on IptvClient {
       _serverOffset = (await storedAccount())?.serverOffset ?? _serverOffset;
     }
     unawaited(store.addRecent(_connection.id, shown.channel.id).catchError((_) {}));
-    final current = await nowNext(shown.channel.id);
+    // The picture doesn't wait for a slow provider's guide.
+    final current = await nowNext(shown.channel.id, wait: const Duration(seconds: 1));
     final programme = current.now;
     appLogger.i(
       '[iptv] tuning channel catchup=${shown.channel.hasCatchup ? '${shown.channel.catchupDays}d/${shown.channel.catchupMode.id}' : 'none'} '

@@ -12,6 +12,7 @@ import '../../../mixins/mounted_set_state_mixin.dart';
 import '../../../models/livetv_channel.dart';
 import '../../../models/livetv_program.dart';
 import '../../../providers/multi_server_provider.dart';
+import '../../../utils/live_tv_matching.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/formatters.dart';
 import '../../../widgets/app_icon.dart';
@@ -105,6 +106,15 @@ class ChannelsTabState extends State<ChannelsTab>
       _searchFocus.requestFocus();
       return;
     }
+    // A list left scrolled down has no first row to focus until it is back.
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _shown.isNotEmpty) _nodeFor(0).requestFocus();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+      return;
+    }
     _nodeFor(0).requestFocus();
   }
 
@@ -124,18 +134,7 @@ class ChannelsTabState extends State<ChannelsTab>
           appLogger.d('Channels tab: guide unavailable for ${serverInfo.serverId}', error: error),
     );
     if (!mounted || generation != _loadGeneration) return;
-    final byChannel = <String, List<LiveTvProgram>>{};
-    for (final channel in widget.channels) {
-      byChannel[liveTvChannelScopeKey(channel)] = [];
-    }
-    final index = {for (final c in widget.channels) '${c.serverId}\u0000${c.key}': liveTvChannelScopeKey(c)};
-    for (final p in programs) {
-      final scope = index['${p.serverId}\u0000${p.channelIdentifier}'];
-      if (scope != null) byChannel[scope]?.add(p);
-    }
-    for (final list in byChannel.values) {
-      list.sort((a, b) => (a.beginsAt ?? 0).compareTo(b.beginsAt ?? 0));
-    }
+    final byChannel = indexLiveTvProgramsByChannel(programs, widget.channels);
     setStateIfMounted(() => _programsByChannel = byChannel);
   }
 
@@ -187,7 +186,7 @@ class ChannelsTabState extends State<ChannelsTab>
             tvTextInputPresentation: TvTextInputPresentation.platform,
             tvTextInputAutoOpenBehavior: TvTextInputAutoOpenBehavior.never,
             onNavigateUp: widget.onNavigateUp,
-            onNavigateDown: () => shown.isEmpty ? null : _nodeFor(0).requestFocus(),
+            onNavigateDown: () => shown.isEmpty ? null : focusContent(),
             onBack: widget.onBack,
             decoration: InputDecoration(
               isDense: true,

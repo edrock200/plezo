@@ -16,6 +16,33 @@ bool liveTvProgramMatchesChannel(LiveTvProgram program, LiveTvChannel channel) {
   return true;
 }
 
+/// [programs] by the [liveTvChannelScopeKey] of their channel, in time order;
+/// every channel has a list.
+Map<String, List<LiveTvProgram>> indexLiveTvProgramsByChannel(
+  List<LiveTvProgram> programs,
+  List<LiveTvChannel> channels,
+) {
+  final byIdentifier = <String, List<LiveTvProgram>>{};
+  for (final program in programs) {
+    final identifier = program.channelIdentifier?.trim();
+    if (identifier == null || identifier.isEmpty) continue;
+    (byIdentifier[identifier] ??= []).add(program);
+  }
+  final indexed = <String, List<LiveTvProgram>>{};
+  for (final channel in channels) {
+    final candidates = <LiveTvProgram>{};
+    candidates.addAll(byIdentifier[channel.key] ?? const []);
+    final identifier = channel.identifier;
+    if (identifier != null && identifier != channel.key) {
+      candidates.addAll(byIdentifier[identifier] ?? const []);
+    }
+    indexed[liveTvChannelScopeKey(channel)] =
+        candidates.where((program) => liveTvProgramMatchesChannel(program, channel)).toList()
+          ..sort((a, b) => (a.beginsAt ?? 0).compareTo(b.beginsAt ?? 0));
+  }
+  return indexed;
+}
+
 String? liveTvProviderIdentifierForChannel(LiveTvChannel channel) {
   final source = liveTvNonEmpty(channel.favoriteSource);
   if (source != null) {

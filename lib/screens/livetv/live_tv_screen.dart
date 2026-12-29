@@ -746,7 +746,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   /// replaces it so focus is not dropped.
   void _showAllChannelsFromEmptyState() {
     final hadFocus = _guideEmptyStateActionFocusNode.hasFocus;
-    _toggleFavoritesFilter();
+    setState(() {
+      _showFavoritesOnly = false;
+      if (_filteredChannels.isEmpty) _selectedGroup = null;
+    });
     if (!hadFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusCurrentTab();
@@ -813,6 +816,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     // the target channel's row exists to land on.
     if (_showFavoritesOnly && !_isFavoriteChannel(channel)) {
       setState(() => _showFavoritesOnly = false);
+    }
+    // Likewise the group: search covers every channel.
+    if (_selectedGroup != null && !_applyGroupFilter(_channels).contains(channel)) {
+      setState(() => _selectedGroup = null);
     }
     // Search opens from any tab, but results live in the guide grid. A tab
     // switch builds GuideTab fresh (no keep-alive); its jump methods stash
@@ -1020,8 +1027,8 @@ class _LiveTvScreenState extends State<LiveTvScreen>
         guideChannels.isEmpty && _channels.isNotEmpty
             ? EmptyStateWidget(
                 icon: Symbols.star_outline_rounded,
-                message: t.liveTv.noFavoriteChannels,
-                subtitle: t.liveTv.noFavoriteChannelsHint,
+                message: _showFavoritesOnly ? t.liveTv.noFavoriteChannels : t.liveTv.noChannelsInGroup,
+                subtitle: _showFavoritesOnly ? t.liveTv.noFavoriteChannelsHint : null,
                 actionLabel: t.liveTv.showAllChannels,
                 actionIcon: Symbols.list_rounded,
                 actionFocusNode: _guideEmptyStateActionFocusNode,

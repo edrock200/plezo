@@ -811,8 +811,9 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       // [MediaKind.hasFileInfo] because neither backend attaches media sources
       // to them — a show/season/album/artist entry would only ever produce the
       // "not available" snackbar. Hidden when the item has no backend marker
-      // so we don't fan out to an arbitrary client.
-      if (menu.itemBackend != null && mediaKind.hasFileInfo)
+      // so we don't fan out to an arbitrary client, and for IPTV, whose
+      // providers describe no files.
+      if (menu.itemBackend != null && menu.itemBackend != MediaBackend.iptv && mediaKind.hasFileInfo)
         _MenuAction(value: 'fileinfo', icon: Symbols.info_rounded, label: t.mediaMenu.fileInfo),
       if (PlatformDetector.supportsExternalPlayers() && isMovieOrEpisode)
         _MenuAction(

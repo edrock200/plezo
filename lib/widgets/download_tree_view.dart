@@ -125,11 +125,12 @@ class _DownloadTreeViewState extends State<DownloadTreeView> with UnsuppressFocu
       if (meta == null) continue;
 
       if (meta.isEpisode) {
-        final showKey = meta.grandparentId ?? 'unknown';
+        // Two servers can use the same id.
+        final showKey = '${meta.serverId}:${meta.grandparentId ?? 'unknown'}';
         showGroups.putIfAbsent(showKey, () => []);
         showGroups[showKey]!.add(entry);
       } else if (meta.kind == MediaKind.track) {
-        final albumKey = meta.parentId ?? 'unknown';
+        final albumKey = '${meta.serverId}:${meta.parentId ?? 'unknown'}';
         albumGroups.putIfAbsent(albumKey, () => []);
         albumGroups[albumKey]!.add(entry);
       } else if (meta.isMovie) {
@@ -192,8 +193,8 @@ class _DownloadTreeViewState extends State<DownloadTreeView> with UnsuppressFocu
 
           final episodeNumber = meta.index;
           final episodeTitle = episodeNumber != null
-              ? t.common.episodeNumberTitle(number: episodeNumber, title: meta.title!)
-              : meta.title!;
+              ? t.common.episodeNumberTitle(number: episodeNumber, title: meta.title ?? meta.displayTitle)
+              : meta.title ?? meta.displayTitle;
 
           episodeNodes.add(
             DownloadTreeNode(
