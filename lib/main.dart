@@ -1519,6 +1519,9 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   Timer? _syncDebounce;
   final Set<String> _pendingSyncKeys = <String>{};
 
+  /// A pass over every rule asked for while another pass ran.
+  ({bool force})? _pendingFullSync;
+
   /// The [_autoDeleteAndSync] pass in flight; exit teardown awaits it.
   Completer<void>? _autoDeleteRun;
   bool _lastConnectivityWasWifi = false;
@@ -1789,7 +1792,11 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     // pass started after that would query a closed database (#3012).
     if (_shutdownFuture != null) return;
     if (_autoDeleteRun != null) {
-      if (targetKeys != null) _pendingSyncKeys.addAll(targetKeys);
+      if (targetKeys != null) {
+        _pendingSyncKeys.addAll(targetKeys);
+      } else {
+        _pendingFullSync = (force: force || (_pendingFullSync?.force ?? false));
+      }
       return;
     }
     final run = _autoDeleteRun = Completer<void>();
@@ -1825,7 +1832,12 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     } finally {
       _autoDeleteRun = null;
       run.complete();
-      if (_pendingSyncKeys.isNotEmpty) {
+      if (_pendingFullSync case (:final force)) {
+        // Every rule runs, so the queued ones are covered.
+        _pendingFullSync = null;
+        if (force) _pendingSyncKeys.clear();
+        unawaited(_autoDeleteAndSync(downloadProvider, force: force));
+      } else if (_pendingSyncKeys.isNotEmpty) {
         final queuedKeys = _pendingSyncKeys.toList();
         _pendingSyncKeys.clear();
         unawaited(_autoDeleteAndSync(downloadProvider, targetKeys: queuedKeys));

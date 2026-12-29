@@ -360,7 +360,8 @@ class SyncRuleExecutor {
 
       final episodeWithServer = ep.serverId != null ? ep : ep.copyWith(serverId: rule.serverId);
       final ok = await queueSingleDownload(episodeWithServer, client, mediaIndex: rule.mediaIndex);
-      await associateDownload(rule, gk);
+      // A link without its download would later claim one the user makes.
+      if (ok || downloads.containsKey(gk)) await associateDownload(rule, gk);
       if (ok) {
         queued++;
         appLogger.i('Sync rule ${rule.globalKey}: queued ${ep.title ?? ep.id}');
@@ -419,7 +420,7 @@ class SyncRuleExecutor {
 
       final itemWithServer = item.serverId != null ? item : item.copyWith(serverId: rule.serverId);
       final ok = await queueSingleDownload(itemWithServer, client, mediaIndex: 0);
-      await associateDownload(rule, gk);
+      if (ok || downloads.containsKey(gk)) await associateDownload(rule, gk);
       if (ok) {
         queued++;
         appLogger.i('Sync rule ${rule.globalKey}: queued ${item.title ?? item.id}');

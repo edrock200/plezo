@@ -46,6 +46,9 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
   Map<SiloClient, List<SiloRequestMediaResult>> _results = const {};
   String? _answeredQuery;
   String? _answeredType;
+
+  /// A request may have changed what is shown.
+  bool _stale = false;
   Set<SiloClient> _searchedClients = const {};
   int _seq = 0;
   List<SiloClient> _clients = const [];
@@ -123,7 +126,8 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
       _searchedClients = const {};
       return;
     }
-    if (query == _answeredQuery &&
+    if (!_stale &&
+        query == _answeredQuery &&
         mediaType == _answeredType &&
         clients.toSet().containsAll(_searchedClients) &&
         clients.length == _searchedClients.length) {
@@ -143,6 +147,7 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
       ]);
       if (!mounted || seq != _seq) return;
       setState(() {
+        _stale = false;
         _answeredQuery = query;
         _answeredType = mediaType;
         _searchedClients = clients.toSet();
@@ -166,7 +171,8 @@ class _SiloRequestSearchSectionState extends State<SiloRequestSearchSection> {
       posterPath: result.posterPath,
     );
     // A request made on the detail page changes the cards' status.
-    _answeredQuery = null;
+    // The cards stay (with the focus on one) until the new answer is here.
+    _stale = true;
     if (mounted) setState(_search);
   }
 

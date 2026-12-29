@@ -374,7 +374,9 @@ class SystemShelfService {
 
   /// Build a content ID. Format: plezy_{serverId}_{ratingKey}
   static String _buildContentId(ServerId? serverId, String ratingKey) {
-    return 'plezy_${serverId ?? 'unknown'}_$ratingKey';
+    // `_` ends the server id, so one inside it is escaped.
+    final server = (serverId ?? 'unknown').toString().replaceAll('%', '%25').replaceAll('_', '%5F');
+    return 'plezy_${server}_$ratingKey';
   }
 
   /// Parse a content ID back to (serverId, ratingKey), or null if invalid.
@@ -382,7 +384,8 @@ class SystemShelfService {
     if (!contentId.startsWith('plezy_')) return null;
     final parts = contentId.substring(6).split('_');
     if (parts.length < 2) return null;
-    return (ServerId(parts.first), parts.sublist(1).join('_'));
+    final server = parts.first.replaceAll('%5F', '_').replaceAll('%25', '%');
+    return (ServerId(server), parts.sublist(1).join('_'));
   }
 
   Map<String, dynamic> _convertToShelfItem(

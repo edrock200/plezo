@@ -3288,8 +3288,9 @@ class DownloadManagerService {
       }
 
       // Deleted or cancelled while its artwork and subtitles were fetched.
+      // (Paused meanwhile still counts: every file is here.)
       final current = await _database.getDownloadedMedia(globalKey);
-      if (_cancellingKeys.contains(globalKey) || current?.status != DownloadStatus.downloading.index) {
+      if (_cancellingKeys.contains(globalKey) || current == null || current.status == DownloadStatus.cancelled.index) {
         appLogger.d('Download no longer active for $globalKey, dropping its completion');
         return;
       }

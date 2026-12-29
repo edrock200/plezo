@@ -632,8 +632,7 @@ abstract final class TofaMappers {
         : const <Map<String, dynamic>>[];
     var viewed = 0;
     for (final episode in episodes) {
-      final ids = [for (final f in playableFiles(episode['files'])) f['id'] as String];
-      if (fileWatchState(ids, progress).watched) viewed++;
+      if (itemWatchState(episode['files'], progress).watched) viewed++;
     }
     return TofaMediaItem(
       id: seasonItemId(show.id, seasonId),

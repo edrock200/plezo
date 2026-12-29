@@ -252,7 +252,8 @@ class _AddTofaScreenState extends State<AddTofaScreen> with AsyncFormStateMixin,
     }
     _server = info;
     setState(() => _completing = true);
-    await _readProfiles(null, info, tokens);
+    await runAsync(() => _readProfiles(null, info, tokens), errorMapper: (_) => t.addServer.tofaSignInFailed);
+    if (mounted && _completing) setState(() => _completing = false);
   }
 
   Future<void> _readProfiles(TofaDeviceSignIn? flow, TofaServerInfo server, TofaTokens tokens) async {
@@ -266,6 +267,8 @@ class _AddTofaScreenState extends State<AddTofaScreen> with AsyncFormStateMixin,
       appLogger.w('[tofa] profile list failed', error: e.runtimeType);
     }
     if (!mounted || (flow != null && !identical(_flow, flow))) return;
+    // "Change server" was pressed meanwhile.
+    if (flow == null && !identical(_server, server)) return;
     _disposeFlow();
     setState(() {
       _completing = false;

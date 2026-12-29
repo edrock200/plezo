@@ -1628,7 +1628,11 @@ class TofaClient
     // The part before this one (a stacked item moving on) ends here.
     for (final earlier in [..._sessions.values]) {
       if (earlier.itemId == metadata.id && earlier.isPart && !earlier.stopped) {
-        unawaited(_endSession(earlier, earlier.lastPosition ?? earlier.partStart, null));
+        unawaited(
+          _endSession(earlier, earlier.lastPosition ?? earlier.partStart, null).catchError((Object e) {
+            appLogger.d('[tofa] progress of the previous part not saved', error: e.runtimeType);
+          }),
+        );
       }
     }
     final span = timeline?.current;

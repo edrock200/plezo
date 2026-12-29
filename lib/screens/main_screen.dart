@@ -1065,13 +1065,17 @@ class _MainScreenState extends State<MainScreen>
 
   /// An IPTV refresh can bring the first channels (Live TV appears) or new
   /// movies and series; a due reminder offers to tune its channel.
+  void Function(String)? _iptvSourceUpdated;
+  void Function(IptvReminder)? _iptvReminderDue;
+  void Function(IptvReminder)? _iptvReminderOpened;
+
   void _wireIptv() {
-    IptvSyncService.instance.onSourceUpdated = (_) {
+    IptvSyncService.instance.onSourceUpdated = _iptvSourceUpdated = (_) {
       if (!mounted) return;
       unawaited(context.read<MultiServerProvider>().checkLiveTvAvailability());
       unawaited(context.read<LibrariesProvider>().refresh());
     };
-    IptvReminders.instance.onDue = (reminder) {
+    IptvReminders.instance.onDue = _iptvReminderDue = (reminder) {
       if (mounted) unawaited(showIptvReminderDialog(context, reminder));
     };
     _wireIptvNotificationTaps();
@@ -1089,15 +1093,19 @@ class _MainScreenState extends State<MainScreen>
       }
       return;
     }
-    notifications.onOpen = (reminder) {
+    notifications.onOpen = _iptvReminderOpened = (reminder) {
       if (mounted) unawaited(tuneIptvReminder(context, reminder));
     };
   }
 
   void _unwireIptv() {
-    IptvSyncService.instance.onSourceUpdated = null;
-    IptvReminders.instance.onDue = null;
-    IptvOsNotifications.instance?.onOpen = null;
+    // After a profile switch the next screen has already wired its own.
+    final sync = IptvSyncService.instance;
+    if (identical(sync.onSourceUpdated, _iptvSourceUpdated)) sync.onSourceUpdated = null;
+    final reminders = IptvReminders.instance;
+    if (identical(reminders.onDue, _iptvReminderDue)) reminders.onDue = null;
+    final notifications = IptvOsNotifications.instance;
+    if (identical(notifications?.onOpen, _iptvReminderOpened)) notifications?.onOpen = null;
   }
 
   @override
@@ -1108,7 +1116,11 @@ class _MainScreenState extends State<MainScreen>
     _profileRouteObserver?.unsubscribe(this);
     if (PlatformDetector.isDesktopOS()) {
       windowManager.removeListener(this);
-      windowManager.setPreventClose(false);
+      // The next screen (profile switch) already asked for it: only the last
+      // one to leave gives the close button back.
+      if (!windowManager.listeners.any((listener) => listener is _MainScreenState)) {
+        windowManager.setPreventClose(false);
+      }
     }
     _offlineModeProvider?.removeListener(_handleOfflineStatusChanged);
     _multiServerProvider?.removeListener(_handleLiveTvChanged);

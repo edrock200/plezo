@@ -73,7 +73,12 @@ class _SiloSubtitleSearchSheetState extends State<SiloSubtitleSearchSheet> {
 
   Future<void> _search() async {
     final fileId = _fileId;
-    if (!mounted || fileId == null) return;
+    if (!mounted) return;
+    if (fileId == null) {
+      // The server ended the playback this would search for.
+      setState(() => _error = t.videoControls.siloSubtitles.searchFailed);
+      return;
+    }
     final generation = ++_generation;
     setState(() {
       _searching = true;

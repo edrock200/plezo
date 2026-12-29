@@ -56,6 +56,8 @@ class IptvOsNotifications implements IptvReminderNotifier {
   IptvReminder? _pendingOpen;
   void Function(IptvReminder reminder)? _onOpen;
 
+  void Function(IptvReminder reminder)? get onOpen => _onOpen;
+
   /// Selecting a notification opens its channel.
   set onOpen(void Function(IptvReminder reminder)? handler) {
     _onOpen = handler;

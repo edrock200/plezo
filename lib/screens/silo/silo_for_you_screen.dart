@@ -362,6 +362,8 @@ class SiloForYouScreenState extends State<SiloForYouScreen> with RouteAware {
     if (client == null) return;
     final state = _lists[list]!;
     final seq = ++state.seq;
+    // A next page still on its way is dropped, and must not block later ones.
+    state.loadingMore = false;
     final keep = quiet && state.loaded && !state.failed;
     if (!keep) {
       setState(() {
