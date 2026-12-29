@@ -54,6 +54,7 @@ import '../screens/plex_match_screen.dart';
 import '../screens/media_detail_screen.dart';
 import '../screens/metadata_edit_screen.dart';
 import '../screens/music/album_detail_screen.dart';
+import '../screens/settings/tracker_service_info.dart';
 import '../screens/music/artist_detail_screen.dart';
 import '../utils/smart_deletion_handler.dart';
 import '../utils/video_player_navigation.dart';
@@ -588,6 +589,10 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           ),
           isAdminActionAllowed: isAdmin,
         );
+    if (mediaClient case final MembershipListsClient lists
+        when itemServerOnline && (mediaKind == MediaKind.movie || mediaKind == MediaKind.show)) {
+      await lists.ensureMemberships();
+    }
     return _MenuContext(
       mediaItem: mediaItem,
       playlist: playlist,
@@ -707,7 +712,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         ),
       if (widget.isInContinueWatching && isVideoKind)
         _MenuAction(value: 'details', icon: Symbols.info_rounded, label: t.mediaMenu.viewDetails),
-      if (isVideoKind) _MenuAction(value: 'rate', icon: Symbols.star_rounded, label: t.mediaMenu.rate),
+      if (isVideoKind && _canRate(menu))
+        _MenuAction(value: 'rate', icon: Symbols.star_rounded, label: t.mediaMenu.rate),
       // Edit Metadata — admin-only and backend-capability gated.
       if (menu.canEditMetadata)
         _MenuAction(value: 'edit_metadata', icon: Symbols.edit_rounded, label: t.metadataEdit.editMetadata),
@@ -815,6 +821,13 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           label: t.externalPlayer.playInExternalPlayer,
         ),
     ];
+  }
+
+  /// Whether the rating sheet would have anything to rate with.
+  bool _canRate(_MenuContext menu) {
+    if (TrackerServiceInfo.all.isNotEmpty) return true;
+    final caps = menu.mediaClient?.capabilities;
+    return caps == null || caps.numericUserRating || caps.userFavorites;
   }
 
   /// The membership store and lists for a Silo or Tofa movie or show card

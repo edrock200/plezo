@@ -472,6 +472,10 @@ class _TofaLiveTvSupport implements LiveTvSupport, LiveTvRecordedItems {
     ];
   }
 
+  /// Failed recordings are not listed ([fetchRecordings]).
+  @override
+  Future<void> removeRecording(LiveTvRecording recording) async {}
+
   @override
   Future<MediaItem?> recordingItem(LiveTvRecording recording) => _client._fetchItem(recording.id);
 

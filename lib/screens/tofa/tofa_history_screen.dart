@@ -163,6 +163,7 @@ class _TofaHistoryScreenState extends State<TofaHistoryScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: FocusableButton(
+                keepFocusWhileBusy: true,
                 focusNode: _clearFocus,
                 useBackgroundFocus: true,
                 onPressed: _entries.isEmpty || _busy ? null : () => unawaited(_clearAll()),
@@ -235,6 +236,7 @@ class _TofaHistoryScreenState extends State<TofaHistoryScreen> {
                           ),
                         ),
                         FocusableButton(
+                          keepFocusWhileBusy: true,
                           focusNode: _remove(_entries[i].id),
                           useBackgroundFocus: true,
                           onPressed: _busy ? null : () => unawaited(_delete(_entries[i])),
@@ -253,6 +255,7 @@ class _TofaHistoryScreenState extends State<TofaHistoryScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Center(
                       child: FocusableButton(
+                        keepFocusWhileBusy: true,
                         focusNode: _moreFocus,
                         useBackgroundFocus: true,
                         onPressed: _loading ? null : () => unawaited(_load(more: true)),

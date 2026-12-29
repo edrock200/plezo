@@ -709,6 +709,29 @@ class DefaultSubtitleChoice {
     if (value == SettingsService.defaultSubtitlesNone) return const DefaultSubtitleChoice.off();
     return DefaultSubtitleChoice.language(value, type: settings.read(SettingsService.defaultSubtitleType));
   }
+
+  /// What this choice starts a file with [rows] with, for a server asked to
+  /// draw the subtitle into the picture: it has to be told before playback, or
+  /// it draws its own pick. Picks as [TrackSelectionService] does; null leaves
+  /// the choice to the server.
+  ({MediaSubtitleTrack? track})? resolve(List<MediaSubtitleTrack> rows) {
+    if (off) return (track: null);
+    final inLanguage = rows.where(
+      (row) => TrackSelectionService.trackLanguageMatches(row.languageCode ?? row.language, language!),
+    );
+    MediaSubtitleTrack? pick(bool forced) {
+      final matching = inLanguage.where((row) => row.effectiveForced == forced);
+      return matching.where((row) => row.selected).firstOrNull ?? matching.firstOrNull;
+    }
+
+    if (type == DefaultSubtitleType.forced) return (track: pick(true));
+    final track = pick(false) ?? pick(true);
+    return track == null ? null : (track: track);
+  }
+
+  /// [resolve] for the saved setting.
+  static ({MediaSubtitleTrack? track})? resolveSaved(List<MediaSubtitleTrack> rows) =>
+      fromSettings(SettingsService.instanceOrNull)?.resolve(rows);
 }
 
 class TrackSelectionService {
@@ -992,7 +1015,10 @@ class TrackSelectionService {
   ///
   /// Handles both 2-letter (ISO 639-1) and 3-letter (ISO 639-2) codes
   /// Also handles bibliographic variants and region codes (e.g., "en-US")
-  bool languageMatches(String? trackLanguage, String? preferredLanguage) {
+  bool languageMatches(String? trackLanguage, String? preferredLanguage) =>
+      trackLanguageMatches(trackLanguage, preferredLanguage);
+
+  static bool trackLanguageMatches(String? trackLanguage, String? preferredLanguage) {
     if (trackLanguage == null || preferredLanguage == null) {
       return false;
     }

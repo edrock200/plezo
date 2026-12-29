@@ -967,14 +967,28 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
   Future<List<MediaItem>> fetchContinueWatching({int? count = 20, Set<String> excludedLibraryIds = const {}}) async {
     if (!_hasVod) return const [];
     final rows = await store.inProgress(_connection.id, limit: count ?? 20);
+    final hiddenMovies = await _hiddenCategoryIds(IptvGroupKind.movie);
+    final hiddenSeries = await _hiddenCategoryIds(IptvGroupKind.series);
     final out = <MediaItem>[];
     for (final p in rows) {
+      if (await _inHiddenCategory(p.itemId, hiddenMovies, hiddenSeries)) continue;
       final item = _itemFromProgress(p);
       if (item == null) continue;
       if (item.libraryId != null && excludedLibraryIds.contains(item.libraryId)) continue;
       out.add(item);
     }
     return out;
+  }
+
+  /// Whether the user hid or locked the category of a movie or an episode's series.
+  Future<bool> _inHiddenCategory(String itemId, Set<String> movies, Set<String> series) async {
+    final (kind, id, hidden) = switch (IptvItemId.parse(itemId)) {
+      IptvMovieId(:final streamId) => (IptvGroupKind.movie, streamId, movies),
+      IptvEpisodeId(:final seriesId) => (IptvGroupKind.series, seriesId, series),
+      _ => (IptvGroupKind.movie, '', const <String>{}),
+    };
+    if (hidden.isEmpty) return false;
+    return hidden.contains((await store.vodRow(_connection.id, kind, id))?.categoryId);
   }
 
   /// The item as stored with its progress.
@@ -1524,7 +1538,8 @@ class IptvClient implements MediaServerClient, RemoteTrailerClient {
       itemId,
       positionMs: finished ? 0 : positionMs,
       durationMs: durationMs,
-      watched: finished || (existing?.watched ?? false) && positionMs == 0,
+      // Watching it again does not unwatch it.
+      watched: finished || (existing?.watched ?? false),
       meta: item == null ? existing?.meta ?? const {} : _progressMeta(item),
     );
   }

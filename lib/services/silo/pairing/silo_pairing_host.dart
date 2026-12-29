@@ -108,6 +108,12 @@ class SiloPairingHost {
   Future<void> _applying = Future.value();
   bool _disposed = false;
 
+  /// A failed start (Wi-Fi not up yet) is tried again this often, this long.
+  static const startRetry = Duration(seconds: 5);
+  static const maxStartRetries = 24;
+  Timer? _retryTimer;
+  int _startFailures = 0;
+
   /// The loopback port relayed connections arrive at (tests dial it).
   int? get bridgePort => _server?.port;
 
@@ -118,6 +124,7 @@ class SiloPairingHost {
   /// holds a session the change waits for that session to end.
   Future<void> advertise(SiloPairingAdvertisement? advertisement) {
     _wanted = advertisement;
+    _startFailures = 0;
     return _apply();
   }
 
@@ -130,6 +137,7 @@ class SiloPairingHost {
   }
 
   Future<void> _applyNow() async {
+    _retryTimer?.cancel();
     if (_disposed) return;
     if (receiver.hasSession) return; // re-applied when the session ends
     final wanted = _wanted;
@@ -141,6 +149,10 @@ class SiloPairingHost {
       return;
     }
     await _ensureServer();
+    if (_disposed) {
+      await _server?.close();
+      return;
+    }
     receiver.advertisement = wanted;
     final txt = {
       ...wanted.txt(),
@@ -157,9 +169,17 @@ class SiloPairingHost {
           bridgeSecret: _secret!,
         ) ??
         true;
-    if (_disposed) return;
-    _published = wanted;
-    if (ok) receiver.setAdvertising();
+    if (_disposed) {
+      await advertiser?.stop();
+      return;
+    }
+    _published = ok ? wanted : null;
+    if (ok) {
+      _startFailures = 0;
+      receiver.setAdvertising();
+    } else if (_startFailures++ < maxStartRetries) {
+      _retryTimer = Timer(startRetry, () => unawaited(_apply()));
+    }
   }
 
   Future<void> _ensureServer() async {
@@ -234,6 +254,7 @@ class SiloPairingHost {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _retryTimer?.cancel();
     await advertiser?.stop();
     await receiver.dispose();
     await _server?.close();

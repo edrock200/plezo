@@ -84,11 +84,29 @@ extension _TofaHome on TofaClient {
 
   /// A row of `/media` with [params]: one more than [limit] is read so the
   /// row knows whether "View all" has more.
-  Future<List<MediaHub>> _queryRow(String title, Map<String, String> params, int limit, {String? libraryId}) async {
-    final page = await _mediaQuery(params, offset: 0, limit: limit + 1);
+  Future<List<MediaHub>> _queryRow(
+    String title,
+    Map<String, String> params,
+    int limit, {
+    String? libraryId,
+    bool random = false,
+  }) async {
+    // The row's page is read in the server's order: paging over a shuffled one
+    // would repeat titles and miss others.
+    final page = await _mediaQuery({...params, if (random) 'sort': 'random'}, offset: 0, limit: limit + 1);
     if (page.items.isEmpty) return const [];
     return [
       _hub(_queryHubId(params), title, page.items, limit: limit, more: page.totalCount > limit, libraryId: libraryId),
+    ];
+  }
+
+  /// [items] of the library a `<prefix>:<library id>` row id names, or all.
+  static List<MediaItem> _inLibraryOf(String hubId, String prefix, List<MediaItem> items) {
+    if (hubId == prefix) return items;
+    final libraryId = hubId.substring(prefix.length + 1);
+    return [
+      for (final item in items)
+        if ((item.libraryId ?? '') == libraryId) item,
     ];
   }
 
@@ -349,8 +367,9 @@ extension _TofaHome on TofaClient {
           'unwatched:$libraryId',
           () => _queryRow(
             t.discover.tofaUnwatched,
-            {...lib, 'watched': 'unwatched', if (facets?.sorts.contains('random') ?? false) 'sort': 'random'},
+            {...lib, 'watched': 'unwatched'},
             limit,
+            random: facets?.sorts.contains('random') ?? false,
             libraryId: libraryId,
           ),
           diagnostics,
@@ -372,12 +391,18 @@ extension _TofaHome on TofaClient {
     if (query != null) return _mediaQuery(query, offset: start, limit: size ?? 50);
     var items = _homeLists[hubId];
     if (items == null) {
-      items = switch (hubId) {
-        _suggestedId => await _suggestedItems(),
-        _bingeId => await _bingeItems(200),
-        _watchlistId => await _watchlistItems(),
-        _ => const <MediaItem>[],
-      };
+      if (hubId.startsWith(_collectionPrefix)) {
+        await _pinnedCollections(1);
+        items = _homeLists[hubId] ?? const [];
+      } else if (hubId == _watchlistId) {
+        items = await _watchlistItems();
+      } else if (hubId == _suggestedId || hubId.startsWith('$_suggestedId:')) {
+        items = _inLibraryOf(hubId, _suggestedId, await _suggestedItems());
+      } else if (hubId == _bingeId || hubId.startsWith('$_bingeId:')) {
+        items = _inLibraryOf(hubId, _bingeId, await _bingeItems(200));
+      } else {
+        items = const [];
+      }
       _homeLists[hubId] = items;
     }
     final from = start.clamp(0, items.length);

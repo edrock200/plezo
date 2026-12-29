@@ -4634,6 +4634,18 @@ class Translations$liveTv$en {
 	/// en: 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.'
 	String get recordingStarted => 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.';
 
+	/// en: 'This channel is already being recorded'
+	String get alreadyRecording => 'This channel is already being recorded';
+
+	/// en: 'Missed: Plezilo was closed or the device was asleep'
+	String get recordingMissed => 'Missed: Plezilo was closed or the device was asleep';
+
+	/// en: 'Not recorded: the channel could not be reached'
+	String get recordingChannelUnavailable => 'Not recorded: the channel could not be reached';
+
+	/// en: 'Recording failed: nothing was saved'
+	String get recordingNothingSaved => 'Recording failed: nothing was saved';
+
 	/// en: 'Couldn't start recording'
 	String get recordingFailedToStart => 'Couldn\'t start recording';
 
@@ -12235,6 +12247,10 @@ extension on Translations {
 			'liveTv.multiviewNoChannels' => 'No channels match',
 			'liveTv.multiviewHint' => 'Select a box to choose its channel. The box with focus plays its sound.',
 			'liveTv.recordingStarted' => 'Recording on this device until the programme ends. Plezilo can go to the background, but closing it stops the recording.',
+			'liveTv.alreadyRecording' => 'This channel is already being recorded',
+			'liveTv.recordingMissed' => 'Missed: Plezilo was closed or the device was asleep',
+			'liveTv.recordingChannelUnavailable' => 'Not recorded: the channel could not be reached',
+			'liveTv.recordingNothingSaved' => 'Recording failed: nothing was saved',
 			'liveTv.recordingFailedToStart' => 'Couldn\'t start recording',
 			'liveTv.channelNotFound' => ({required Object number}) => 'No channel ${number}',
 			'liveTv.iptvRecordingScheduled' => 'Recording scheduled on this device. Leave Plezilo open or in the background (not closed) until it ends: a recording due while Plezilo is closed does not start.',
@@ -12517,12 +12533,12 @@ extension on Translations {
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Keep ${count} unwatched',
 			'downloads.editSyncRule' => 'Edit sync rule',
 			'downloads.removeSyncRule' => 'Remove sync rule',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.removeSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"? Downloaded episodes will be kept.',
 			'downloads.removeListSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"?',
 			'downloads.deleteSyncRuleDownloads' => 'Also delete associated downloads',
 			'downloads.deleteSyncRuleDownloadsDescription' => 'Downloads used by another sync rule or profile will be kept.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncRuleCreated' => ({required Object count}) => 'Sync rule created — keeping ${count} unwatched episodes',
 			'downloads.syncRuleUpdated' => 'Sync rule updated',
 			'downloads.syncRuleRemoved' => 'Sync rule removed',
@@ -13031,12 +13047,12 @@ extension on Translations {
 			'addServer.siloDeviceSigningIn' => 'Signing in…',
 			'addServer.siloDeviceDenied' => 'Sign-in was declined on the other device.',
 			'addServer.siloDevicePaused' => 'Sign-in paused.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloDeviceUnreachable' => ({required Object server}) => 'Can\'t reach ${server}. Check this device\'s connection.',
 			'addServer.siloDeviceTooManyRequests' => 'Too many sign-in attempts. Trying again shortly.',
 			'addServer.siloDeviceFailed' => 'Couldn\'t get a sign-in code.',
 			'addServer.siloDeviceUpdateRequired' => 'This server needs an update before this device can sign in.',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloDevicePasswordOnly' => 'This server only supports password sign-in.',
 			'addServer.siloDeviceCouldntFinish' => 'Couldn\'t finish signing in on this device.',
 			'addServer.siloShowNewCode' => 'Show a new code',

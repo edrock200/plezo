@@ -13,6 +13,7 @@ import 'package:plezy/media/server_capabilities.dart';
 import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/services/iptv/iptv_catchup.dart';
 import 'package:plezy/services/iptv/iptv_client.dart';
+import 'package:plezy/services/iptv/iptv_login_mask.dart';
 import 'package:plezy/services/iptv/iptv_parental.dart';
 import 'package:plezy/services/iptv/iptv_store.dart';
 import 'package:plezy/services/iptv/iptv_sync_worker.dart';
@@ -128,8 +129,23 @@ void main() {
       expect(await worker.importEpg(source), 145);
       extraWorks = false;
       expect(await worker.importEpg(source), 145, reason: 'the guide that answered is replaced, the other kept');
+      expect((await store.syncRecord(source.id, IptvSyncWorker.epgKind)).error, 'HTTP 500');
       extraWorks = true;
       expect(await worker.importEpg(source), 145);
+      worker.close();
+    });
+
+    test('an error page answered with 200 keeps the channels', () async {
+      final source = m3uSource(server.base);
+      var body = '#EXTM3U\n#EXTINF:-1 channel-id="bbc.one",One\n${server.base}/stream/1.ts\n';
+      final worker = IptvSyncWorker(store: store, client: MockClient((_) async => http.Response(body, 200)));
+      expect(await worker.importPlaylist(source), 1);
+      expect((await store.channels(source.id)).single.playlistNumber, isNull, reason: 'channel-id is a text id here');
+      for (final page in ['<!DOCTYPE html>\n<html><head>\ncolor: red\n</head></html>', '{"error":"expired"}']) {
+        body = page;
+        await expectLater(worker.importPlaylist(source), throwsA(isA<IptvSyncException>()));
+        expect(await store.channelCount(source.id), 1);
+      }
       worker.close();
     });
 
@@ -196,6 +212,11 @@ void main() {
         LogRedactionManager.redact('Cannot open http://tv.example/live/viewer77/hush4433/5.ts'),
         isNot(anyOf(contains('hush4433'), contains('viewer77'))),
       );
+
+      final odd = IptvLoginMask.of(source('a+b', 'c%2fd'));
+      const spelled = 'http://tv.example/xmltv.php?username=a+b&password=c%2fd';
+      expect(odd.hide(spelled), isNot(contains('c%2fd')));
+      expect(odd.show(odd.hide(spelled)), spelled);
 
       // A new password works at once, before the playlist is read again.
       client.updateConnection(source('viewer77', 'other'));

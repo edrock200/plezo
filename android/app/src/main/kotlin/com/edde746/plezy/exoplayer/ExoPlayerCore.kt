@@ -24,6 +24,8 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -623,7 +625,11 @@ class ExoPlayerCore(private val activity: Activity) :
         context = activity,
         handler = handler,
         onPause = { if (isInitialized) exoPlayer?.pause() },
-        onResume = { if (isInitialized) exoPlayer?.play() },
+        // Not from the background: the sound would start with no picture.
+        onResume = {
+          val visible = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
+          if (isInitialized && visible) exoPlayer?.play()
+        },
         isPaused = { exoPlayer?.isPlaying != true },
         log = { emitLog("debug", "audio", it) }
       )
@@ -3857,11 +3863,13 @@ class ExoPlayerCore(private val activity: Activity) :
 
   fun play() {
     pendingPlayWhenReady = null
+    audioFocusManager?.let { if (it.wasTaken) it.requestAudioFocus() }
     exoPlayer?.play()
   }
 
   fun pause() {
     pendingPlayWhenReady = null
+    audioFocusManager?.forgetResume()
     exoPlayer?.pause()
   }
 

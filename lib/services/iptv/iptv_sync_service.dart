@@ -336,6 +336,7 @@ class IptvSyncService {
   /// Refresh now (the user asked, or [check] found it stale). Shares a running
   /// refresh of the same source when it covers this one; otherwise (settings
   /// edited meanwhile) one more follows it.
+  /// [again]: something it reads just changed, so a running one is not enough.
   /// [vod] (default: with the playlist) also reads Xtream movies and series,
   /// after the guide.
   Future<void> refresh(
@@ -344,13 +345,14 @@ class IptvSyncService {
     bool epg = true,
     bool? vod,
     IptvConnection? connection,
+    bool again = false,
   }) {
     final c = connection ?? _sources[sourceId];
     if (c == null) return Future<void>.value();
     final running = _running[sourceId];
     final request = _RefreshRequest(c, playlist: playlist, epg: epg, vod: vod ?? playlist);
     if (running != null) {
-      if (_requests[sourceId]?.covers(request) ?? false) return running;
+      if (!again && (_requests[sourceId]?.covers(request) ?? false)) return running;
       final waiting = _followUps[sourceId];
       if (waiting != null) {
         waiting.add(request);
@@ -402,6 +404,7 @@ class IptvSyncService {
     } catch (_) {}
     String? error;
     void onProgress(IptvSyncProgress p) {
+      if (_forgotten.contains(c.id)) return;
       notifier.value = notifier.value.copyWith(progress: p);
     }
 
@@ -445,6 +448,11 @@ class IptvSyncService {
         _skipThisRun.remove(c.id);
       }
     } catch (_) {}
+    if (_forgotten.contains(c.id)) {
+      // Removed meanwhile: nothing else would ever clear what this stored.
+      await store.deleteSource(c.id).catchError((_) {});
+      return;
+    }
     await _loadStatus(c.id);
     notifier.value = notifier.value.copyWith(
       running: false,
@@ -456,9 +464,13 @@ class IptvSyncService {
     onSourceUpdated?.call(c.id);
   }
 
+  /// Sources removed while a refresh of theirs ran.
+  final Set<String> _forgotten = {};
+
   /// Forget a removed source's status.
   void forget(String sourceId) {
     unwatch(sourceId);
+    if (_running.containsKey(sourceId)) _forgotten.add(sourceId);
     _markerChecks.remove(sourceId);
     _skipThisRun.remove(sourceId);
     _status.remove(sourceId)?.dispose();

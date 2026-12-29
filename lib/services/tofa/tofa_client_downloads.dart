@@ -271,19 +271,28 @@ extension _TofaDownloads on TofaClient {
     return specs;
   }
 
-  /// `DELETE /api/v1/download/{id}` for [itemId]'s download, then forget
-  /// its record. Best effort: an unreachable server keeps the record for a
-  /// later try.
+  /// [itemId]'s local copy is gone: the server is told now, or once it
+  /// answers again.
   Future<void> _unregister(String itemId) async {
-    final record = await _downloadRecord(itemId);
-    if (record == null) return;
+    await _cacheOrNull?.queueUnregister(ServerId(cacheServerId), itemId);
+    if (!_offlineMode) await _flushUnregisters();
+  }
+
+  /// `DELETE /api/v1/download/{id}` for every removed download the server has
+  /// not confirmed yet. Never throws.
+  Future<void> _flushUnregisters() async {
+    final cache = _cacheOrNull;
+    if (cache == null) return;
+    final scope = ServerId(cacheServerId);
     try {
-      final response = await _api.request('DELETE', '/api/v1/download/${TofaClient._seg(record.downloadId)}');
-      if (response.statusCode < 300 || response.statusCode == 404) {
-        await _cacheOrNull?.removeDownloadRecord(ServerId(cacheServerId), itemId);
+      for (final id in await cache.pendingUnregisters(scope)) {
+        final response = await _api.request('DELETE', '/api/v1/download/${TofaClient._seg(id)}');
+        if (response.statusCode >= 300 && response.statusCode != 404) {
+          appLogger.d('[tofa] download unregister answered ${response.statusCode}');
+          continue;
+        }
+        await cache.unregistered(scope, id);
         appLogger.i('[tofa] download unregistered');
-      } else {
-        appLogger.d('[tofa] download unregister answered ${response.statusCode}');
       }
     } catch (e) {
       appLogger.d('[tofa] download unregister failed', error: e.runtimeType);
@@ -356,7 +365,7 @@ class TofaDownloadTracker implements DownloadServerTracker {
     final parsed = parseGlobalKey(globalKey);
     if (parsed == null) return;
     final client = _clients[parsed.serverId.value];
-    if (client == null || client.isOfflineMode) return;
+    if (client == null) return;
     await client._unregister(parsed.ratingKey);
   }
 }

@@ -8,6 +8,7 @@ import '../../connection/connection.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
 import '../../services/iptv/iptv_store.dart';
+import '../../services/iptv/iptv_sync_service.dart';
 import '../../services/iptv/iptv_sync_worker.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
@@ -105,6 +106,19 @@ class _IptvChannelEditorScreenState extends State<IptvChannelEditorScreen> {
     );
     if (epgId != null || clearEpg) {
       await IptvSyncWorker(store: _store).rematch(widget.connection);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (epgId != null && !await _store.hasProgrammes(_sourceId, epgId, from: now, to: now + 86400)) {
+        // Only programmes some channel wanted are kept: read the guide again.
+        unawaited(
+          IptvSyncService.instance.refresh(
+            _sourceId,
+            connection: widget.connection,
+            playlist: false,
+            vod: false,
+            again: true,
+          ),
+        );
+      }
     }
     await _load();
   }

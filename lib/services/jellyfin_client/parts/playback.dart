@@ -518,7 +518,8 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
   int? _validJellyfinSubtitleStreamId(SubtitlePreference? preferred, MediaSourceInfo mediaInfo) {
     switch (preferred) {
       case null:
-        return null;
+        final choice = DefaultSubtitleChoice.resolveSaved(mediaInfo.subtitleTracks);
+        return choice == null ? null : choice.track?.id ?? -1;
       case SubtitleOffPreference():
         return -1;
       case SubtitleIntentPreference(:final intent):

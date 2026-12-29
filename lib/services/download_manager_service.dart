@@ -1921,6 +1921,10 @@ class DownloadManagerService {
   /// running meanwhile can only start from the first file.
   Future<void> _discardStackedAttempt(DownloadedMediaItem prior) async {
     await _database.resetDownloadParts(prior.globalKey, additionalPartCount: 0);
+    await _deleteStoredParts(prior);
+  }
+
+  Future<void> _deleteStoredParts(DownloadedMediaItem prior) async {
     for (final (index, storedPath) in _partPathsOf(prior).indexed) {
       if (storedPath == null) continue;
       try {
@@ -3283,6 +3287,13 @@ class DownloadManagerService {
         appLogger.w('Supplementary downloads failed for $globalKey (video is saved)', error: e, stackTrace: st);
       }
 
+      // Deleted or cancelled while its artwork and subtitles were fetched.
+      final current = await _database.getDownloadedMedia(globalKey);
+      if (_cancellingKeys.contains(globalKey) || current?.status != DownloadStatus.downloading.index) {
+        appLogger.d('Download no longer active for $globalKey, dropping its completion');
+        return;
+      }
+
       // The primary video is terminal independently of supplementary outcome.
       await _transitionStatus(globalKey, DownloadStatus.completed);
       try {
@@ -3852,6 +3863,10 @@ class DownloadManagerService {
   /// persisted SAF grant.
   Future<void> cancelAndRemoveDownload(String globalKey) async {
     await cancelDownload(globalKey);
+    // Files already stored (the first of a stacked title) would stay behind
+    // with nothing left that knows of them.
+    final row = await _database.getDownloadedMedia(globalKey);
+    if (row != null) await _deleteStoredParts(row);
     await _deleteDownloadRowAndRelease(globalKey);
   }
 

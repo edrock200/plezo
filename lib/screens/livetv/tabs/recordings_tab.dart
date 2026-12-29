@@ -256,6 +256,18 @@ class RecordingsTabState extends State<RecordingsTab> with WidgetsBindingObserve
   Future<void> _onOpenRecorded(_RecordedEntry entry) async {
     final source = entry.server.client.liveTv;
     if (source is! LiveTvRecordedItems) return;
+    if (entry.recording.failure case final failure?) {
+      final remove = await showConfirmDialog(
+        context,
+        title: entry.recording.title,
+        message: _recordingFailureText(failure),
+        confirmText: t.common.delete,
+      );
+      if (!remove || !mounted) return;
+      await (source as LiveTvRecordedItems).removeRecording(entry.recording);
+      await _load();
+      return;
+    }
     MediaItem? item;
     try {
       item = await (source as LiveTvRecordedItems).recordingItem(entry.recording);
@@ -486,6 +498,12 @@ class _GrabTile extends StatelessWidget {
   }
 }
 
+String _recordingFailureText(String failure) => switch (failure) {
+  'missed' => t.liveTv.recordingMissed,
+  'channel unavailable' => t.liveTv.recordingChannelUnavailable,
+  _ => t.liveTv.recordingNothingSaved,
+};
+
 class _RecordedTile extends StatelessWidget {
   final _RecordedEntry entry;
   final bool autofocus;
@@ -510,6 +528,7 @@ class _RecordedTile extends StatelessWidget {
     final at = r.recordedAt;
     final subtitle = [
       ?r.subtitle,
+      if (r.failure case final failure?) _recordingFailureText(failure),
       if (at != null) formatRelativeDayLabel(at.toLocal()),
       if (r.channelName != null && r.channelName!.isNotEmpty) r.channelName!,
     ].join(' · ');

@@ -59,6 +59,8 @@ class WhatsOnTabState extends State<WhatsOnTab>
     _loadHubs();
   }
 
+  Future<void> reload() => _loadHubs();
+
   Future<void> _loadHubs() async {
     if (!mounted) return;
     setState(() => _isLoading = _hubs.isEmpty);

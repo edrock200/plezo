@@ -280,6 +280,7 @@ class _TofaTitleScreenState extends State<TofaTitleScreen> {
                 children: [
                   for (var i = 0; i < actions.length; i++)
                     FocusableButton(
+                      keepFocusWhileBusy: true,
                       focusNode: _node(actions[i].id),
                       autofocus: i == 0,
                       useBackgroundFocus: true,

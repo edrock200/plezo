@@ -218,6 +218,7 @@ class _TofaShelfScreenState extends State<TofaShelfScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Center(
                       child: FocusableButton(
+                        keepFocusWhileBusy: true,
                         focusNode: _moreFocus,
                         useBackgroundFocus: true,
                         onPressed: _loadingMore ? null : () => unawaited(_more()),
@@ -306,6 +307,7 @@ class _TofaLaneScreenState extends State<TofaLaneScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: FocusableButton(
+                keepFocusWhileBusy: true,
                 focusNode: _followFocus,
                 autofocus: true,
                 useBackgroundFocus: true,

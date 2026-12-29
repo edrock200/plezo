@@ -4021,6 +4021,7 @@ class PlexClient
     if (info == null) return null;
     switch (preferred) {
       case null:
+        if (DefaultSubtitleChoice.resolveSaved(info.subtitleTracks) case final choice?) return choice.track;
         return _selectedSubtitleTrack(info);
       case SubtitleOffPreference():
         return null;

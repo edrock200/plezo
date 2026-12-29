@@ -739,6 +739,26 @@ void main() {
       expect(await TofaApiCache.instance.getDownloadRecord(ServerId(c.cacheServerId), 'm-1'), isNull);
     });
 
+    test('a copy deleted while the server is away is unregistered once it answers', () async {
+      serve();
+      var up = false;
+      fake.on('DELETE', '/api/v1/download/dl-1', (_) => http.Response('', up ? 204 : 503));
+      final c = client();
+      await c.resolveDownload((await c.fetchItem('m-1'))!);
+      final scope = ServerId(c.cacheServerId);
+      // The download manager clears the item's rows before it tells the server.
+      await TofaApiCache.instance.deleteForItem(scope, 'm-1');
+      expect(await TofaApiCache.instance.getDownloadRecord(scope, 'm-1'), isNull);
+      await TofaDownloadTracker.instance.localCopyRemoved('${c.serverId.value}:m-1');
+      expect(fake.to('DELETE', '/api/v1/download/dl-1'), hasLength(1));
+      expect(await TofaApiCache.instance.pendingUnregisters(scope), ['dl-1']);
+
+      up = true;
+      await TofaDownloadTracker.instance.localCopyRemoved('${c.serverId.value}:other');
+      expect(fake.to('DELETE', '/api/v1/download/dl-1'), hasLength(2));
+      expect(await TofaApiCache.instance.pendingUnregisters(scope), isEmpty);
+    });
+
     test('an option is never picked by position when none is the original', () {
       final options = TofaDownloadQuality.listOf([
         {'tag': 'a', 'label': '1080p', 'is_original': false, 'height': 1080},

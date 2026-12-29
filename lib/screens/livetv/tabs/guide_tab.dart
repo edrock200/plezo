@@ -459,7 +459,10 @@ class GuideTabState extends State<GuideTab>
 
   bool _isCurrentProgramLoad(int generation) => mounted && generation == _programLoadGeneration;
 
-  Future<void> _loadPrograms() async {
+  /// Reads the programmes again without moving the grid or the focus.
+  Future<void> reloadPrograms() => _loadPrograms(keepPosition: true);
+
+  Future<void> _loadPrograms({bool keepPosition = false}) async {
     if (!mounted) return;
     final loadGeneration = ++_programLoadGeneration;
     final requestGridStart = _gridStart;
@@ -519,7 +522,9 @@ class GuideTabState extends State<GuideTab>
         if (_focusZone == _GuideZone.grid && _gridColumn == 1 && _focusedProgram != null) {
           final focused = _focusedProgram;
           if (!_programs.any((p) => identical(p, focused))) {
-            _focusedProgram = _findCurrentProgram(_gridChannelIndex);
+            _focusedProgram = keepPosition && focused != null
+                ? _programNearTime(_gridChannelIndex, _programAnchorEpoch(focused))
+                : _findCurrentProgram(_gridChannelIndex);
           }
         }
       });
@@ -537,7 +542,7 @@ class GuideTabState extends State<GuideTab>
         return;
       }
 
-      _scrollToNow(loadGeneration: loadGeneration);
+      if (!keepPosition) _scrollToNow(loadGeneration: loadGeneration);
 
       if (shouldFocus) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1614,7 +1619,7 @@ class GuideTabState extends State<GuideTab>
     _guideFilledReload?.cancel();
     _guideFilledReload = Timer(const Duration(milliseconds: 600), () {
       if (!mounted) return;
-      _isLoading ? _onGuideFilled() : unawaited(_loadPrograms());
+      _isLoading ? _onGuideFilled() : unawaited(reloadPrograms());
     });
   }
 

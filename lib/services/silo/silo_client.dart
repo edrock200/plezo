@@ -2350,11 +2350,12 @@ class SiloClient
 
   @override
   Future<List<MediaHub>> fetchRelatedHubs(String id, {int count = 10}) async {
-    final (boxSet, collections, similar) = await (
+    // Not a record's `.wait`: that hides the reason of a failed read.
+    final [boxSet, collections, similar] = await Future.wait([
       _movieBoxSetHub(id),
       _itemCollectionsHub(id),
       _similarHub(id, count),
-    ).wait;
+    ]);
     // A movie page's box set row sits above More Like This, as in Silo's
     // apps; the collections holding the title sit between them (Silo Android
     // #1007, as on the web).
@@ -2818,6 +2819,10 @@ class SiloClient
     final text = value?.toString().trim();
     return text == null || text.isEmpty ? null : text;
   }
+
+  /// Silo's items carry their own list state (`user_state`).
+  @override
+  Future<void> ensureMemberships() async {}
 
   /// Section reads don't name the collection, so it comes from the profile's
   /// layout of the page the row is on (Silo Android #1593).

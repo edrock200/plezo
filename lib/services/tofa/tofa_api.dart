@@ -399,11 +399,17 @@ class TofaApi {
     };
   }
 
+  DateTime? _earlyRefreshFailedAt;
+
   /// Refresh ahead of a request once the 30-day token has a day or less left.
   Future<void> _refreshIfExpiring() async {
     final expiresAt = _tokens?.expiresAt;
     if (expiresAt == null) return;
-    if (DateTime.now().isAfter(expiresAt.subtract(const Duration(days: 1)))) await refreshTokens();
+    if (DateTime.now().isBefore(expiresAt.subtract(const Duration(days: 1)))) return;
+    // With the cloud unreachable each request would wait for it first.
+    final failedAt = _earlyRefreshFailedAt;
+    if (failedAt != null && DateTime.now().difference(failedAt) < const Duration(minutes: 1)) return;
+    _earlyRefreshFailedAt = await refreshTokens() == null ? DateTime.now() : null;
   }
 
   /// Exchange the refresh token for a new pair at

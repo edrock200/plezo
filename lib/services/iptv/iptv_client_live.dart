@@ -16,13 +16,26 @@ extension IptvClientLive on IptvClient {
   /// and (while locked) the parental filter's groups left out.
   Future<List<IptvShownChannel>> shownChannels() async {
     final revision = IptvParentalGate.revision.value;
+    // Read before the lists: a change that lands meanwhile makes them stale.
+    final dataRevision = IptvDataRevision.of(_connection.id);
     final cached = _channelCache;
-    if (cached != null && cached.revision == revision && cached.dataRevision == IptvDataRevision.of(_connection.id)) {
+    if (cached != null && cached.revision == revision && cached.dataRevision == dataRevision) {
       return cached.channels;
     }
+    final shown = await _numberedChannels(_lockedNames);
+    _channelCache = (
+      revision: revision,
+      dataRevision: dataRevision,
+      channels: shown,
+      byId: {for (final s in shown) s.channel.id: s},
+    );
+    return shown;
+  }
+
+  /// The channels the user did not hide, without those of [locked] groups.
+  Future<List<IptvShownChannel>> _numberedChannels(Set<String> locked) async {
     final channels = await store.channels(_connection.id);
     final groups = await store.groups(_connection.id, IptvGroupKind.live, withCounts: false);
-    final locked = _lockedNames;
     final hiddenGroups = {
       for (final g in groups)
         if (g.hidden || locked.contains(g.name)) g.name,
@@ -39,14 +52,7 @@ extension IptvClientLive on IptvClient {
       if (ga != gb) return ga.compareTo(gb);
       return a.sortIndex.compareTo(b.sortIndex);
     });
-    final shown = numberChannels(visible, _connection.numbering);
-    _channelCache = (
-      revision: revision,
-      dataRevision: IptvDataRevision.of(_connection.id),
-      channels: shown,
-      byId: {for (final s in shown) s.channel.id: s},
-    );
-    return shown;
+    return numberChannels(visible, _connection.numbering);
   }
 
   /// The shown-channel list when it is already built, else null (never loads
@@ -323,9 +329,9 @@ extension IptvClientLive on IptvClient {
       return null;
     }
     LogRedactionManager.registerStreamUrl(url);
-    if (_serverOffset == null && _xtream != null) {
-      final account = await storedAccount();
-      _serverOffset = account?.serverOffset;
+    if (_xtream != null) {
+      // Read each time: the provider's clock changes with daylight saving.
+      _serverOffset = (await storedAccount())?.serverOffset ?? _serverOffset;
     }
     unawaited(store.addRecent(_connection.id, shown.channel.id).catchError((_) {}));
     final current = await nowNext(shown.channel.id);
@@ -559,10 +565,11 @@ class _IptvLiveTvSupport implements LiveTvSupport, LiveTvChannelGroups, LiveTvRe
   @override
   Future<List<LiveTvRecording>> fetchRecordings() async => [
     for (final r in await _client.store.recordings(sourceId: _client.connection.id))
-      if (r.state == IptvRecordingState.completed && r.path != null)
+      if (r.state == IptvRecordingState.failed || (r.state == IptvRecordingState.completed && r.path != null))
         LiveTvRecording(
           id: IptvRecordingId(r.id).toString(),
           title: r.title,
+          failure: r.state == IptvRecordingState.failed ? r.error ?? '' : null,
           channelName: r.channelName,
           recordedAt: DateTime.fromMillisecondsSinceEpoch(r.start * 1000),
         ),
@@ -570,6 +577,13 @@ class _IptvLiveTvSupport implements LiveTvSupport, LiveTvChannelGroups, LiveTvRe
 
   @override
   Future<MediaItem?> recordingItem(LiveTvRecording recording) => _client.fetchItem(recording.id);
+
+  @override
+  Future<void> removeRecording(LiveTvRecording recording) async {
+    if (IptvItemId.parse(recording.id) case IptvRecordingId(:final recordingId)) {
+      await IptvRecorder.instance.deleteRecording(recordingId);
+    }
+  }
 }
 
 /// A tuned IPTV channel. There is no server session: the stream is the

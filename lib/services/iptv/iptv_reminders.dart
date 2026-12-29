@@ -116,6 +116,10 @@ class IptvReminders {
     final due = <IptvReminder>[];
     for (final r in await _store.reminders()) {
       if (r.start - lead.inSeconds <= now) {
+        // Nobody to show it yet (the profile picker is up): it waits.
+        final inApp =
+            !_withSystem.contains(keyOf(r.sourceId, r.channelId, r.start)) && (notifier?.schedulesAhead ?? true);
+        if (inApp && onDue == null && r.stop > now) continue;
         due.add(r);
         await _store.removeReminder(r.sourceId, r.channelId, r.start);
         _keys.remove(keyOf(r.sourceId, r.channelId, r.start));

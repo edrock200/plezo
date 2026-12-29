@@ -423,3 +423,10 @@ to the address the user typed (LAN or custom URL); relay support is a follow-up.
 - **2.96.0:** connections of one sign-in share a refresh token: a rotated pair goes to every live client and stored row
   holding the old one (`updateTofaSession`). The image cache ignores the `st` of `/cache/` URLs (`stableArtworkUrl`),
   so a renewed image token does not fetch every poster again.
+
+## 2.99.0 notes
+- Unregistering: the download manager clears an item's cache rows before it calls the trackers, so
+  `TofaApiCache.deleteForItem` moves the `download_id` to a pinned list (`tofa:unregister`). `_flushUnregisters` sends
+  the DELETEs right after a removal and at every healthy check, and drops an id on 2xx / 404.
+- A failed image-token renewal is tried again after 30 s. The early token refresh pauses a minute after a failure.
+- `sort=random` is only for the Unwatched row itself, never its paged "View all".

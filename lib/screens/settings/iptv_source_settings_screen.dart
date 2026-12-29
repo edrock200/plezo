@@ -247,6 +247,17 @@ class _IptvSourceSettingsScreenState extends State<IptvSourceSettingsScreen> {
     if (picked != null && mounted) unawaited(_save(_connection.copyWith(epgShiftMinutes: picked)));
   }
 
+  /// Opens a page that lists locked groups, after the PIN when they are locked.
+  Future<T?> _openUnlocked<T>(Widget page) async {
+    final id = _connection.id;
+    final wasLocked = _connection.lockedGroups.isNotEmpty && !IptvParentalGate.isUnlocked(id);
+    if (wasLocked) await _unlockParental();
+    if (!mounted || (wasLocked && !IptvParentalGate.isUnlocked(id))) return null;
+    final result = await Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+    if (wasLocked) IptvParentalGate.lock(id);
+    return result;
+  }
+
   Future<void> _unlockParental() async {
     final profile = context.read<ActiveProfileProvider>().active;
     final hash = profile?.pinHash;
@@ -635,14 +646,12 @@ class _IptvSourceSettingsScreenState extends State<IptvSourceSettingsScreen> {
                   title: t.iptv.groups,
                   subtitle: t.iptv.groupsHint,
                   onTap: () async {
-                    final locked = await Navigator.of(context).push<List<String>>(
-                      MaterialPageRoute(
-                        builder: (_) => IptvGroupEditorScreen(
-                          sourceId: c.id,
-                          lockedGroups: c.lockedGroups,
-                          store: widget.store,
-                          includeVod: c.isXtream ? c.includeVod : c.m3uMoviesAsVod,
-                        ),
+                    final locked = await _openUnlocked<List<String>>(
+                      IptvGroupEditorScreen(
+                        sourceId: c.id,
+                        lockedGroups: c.lockedGroups,
+                        store: widget.store,
+                        includeVod: c.isXtream ? c.includeVod : c.m3uMoviesAsVod,
                       ),
                     );
                     if (locked != null && mounted) {
@@ -657,11 +666,7 @@ class _IptvSourceSettingsScreenState extends State<IptvSourceSettingsScreen> {
                   title: t.iptv.channels,
                   subtitle: t.iptv.channelsHint,
                   onTap: () async {
-                    await Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => IptvChannelEditorScreen(connection: c, store: widget.store),
-                      ),
-                    );
+                    await _openUnlocked<void>(IptvChannelEditorScreen(connection: c, store: widget.store));
                     IptvDataRevision.bump(c.id);
                   },
                 ),

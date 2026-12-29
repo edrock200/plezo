@@ -167,7 +167,7 @@ class SiloManagedDownloads implements DownloadServerTracker {
   final _syncedScopes = <String>{};
   final _capabilities = <String, ({SiloDownloadCapability? value, DateTime at})>{};
   final _capabilityReads = <String, Future<SiloDownloadCapability?>>{};
-  final _syncs = <String, Future<void>>{};
+  final _syncs = <String, Future<bool>>{};
 
   bool _loaded = false;
   Future<void>? _loading;
@@ -219,8 +219,18 @@ class SiloManagedDownloads implements DownloadServerTracker {
   void attach(String scope, SiloDownloadRegistryApi api, {bool Function()? isOffline}) {
     _attached[scope] = _Attachment(api, isOffline ?? () => false);
     if (_periodic != null && _syncedScopes.add(scope)) {
-      Timer(const Duration(seconds: 10), () => unawaited(sync(scope)));
+      _scheduleFirstSync(scope, const Duration(seconds: 10));
     }
+  }
+
+  /// The first sync of a run, tried again a few times when the server could
+  /// not be asked: the periodic one is half an hour away.
+  void _scheduleFirstSync(String scope, Duration delay) {
+    Timer(delay, () async {
+      if (_periodic == null || !_attached.containsKey(scope) || await _trySync(scope)) return;
+      final next = delay < const Duration(minutes: 1) ? const Duration(minutes: 1) : delay * 2;
+      if (next < const Duration(minutes: 20)) _scheduleFirstSync(scope, next);
+    });
   }
 
   void detach(String scope, SiloDownloadRegistryApi api) {
@@ -374,9 +384,10 @@ class SiloManagedDownloads implements DownloadServerTracker {
       );
     }
 
-    if (record != null && record.entryId != entry.id && record.scope == scope) {
-      // The row now follows another entry; the old one is no longer this copy's.
-      _tombstones.add((scope: scope, id: record.entryId, since: clock.now()));
+    if (record != null && (record.entryId != entry.id || record.scope != scope)) {
+      // The row now follows another entry (perhaps another profile's); the old
+      // one is no longer this copy's.
+      _tombstones.add((scope: record.scope, id: record.entryId, since: clock.now()));
     }
     final next = SiloManagedDownloadRecord(
       globalKey: globalKey,
@@ -509,13 +520,17 @@ class SiloManagedDownloads implements DownloadServerTracker {
   /// Send what is pending for [scope], then read the registry: remove the
   /// local copies an administrator revoked and forget records the server
   /// no longer has. Best effort; one at a time per connection.
-  Future<void> sync(String scope) {
+  Future<void> sync(String scope) => _trySync(scope);
+
+  /// [sync], and whether the server was asked.
+  Future<bool> _trySync(String scope) {
     final running = _syncs[scope];
     if (running != null) return running;
     final attached = _attached[scope];
-    if (attached == null || attached.isOffline()) return Future.value();
-    final run = _sync(scope, attached.api).catchError((Object e) {
+    if (attached == null || attached.isOffline()) return Future.value(false);
+    final run = _sync(scope, attached.api).then((_) => true).catchError((Object e) {
       appLogger.d('Silo: download registry sync failed', error: e.runtimeType);
+      return false;
     });
     _syncs[scope] = run;
     return run.whenComplete(() => _syncs.remove(scope));

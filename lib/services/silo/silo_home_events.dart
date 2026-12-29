@@ -286,6 +286,9 @@ class SiloHomeEventsWatcher implements HomeWatchStateWatch {
   Future<void> _run() async {
     var backoff = initialBackoff;
     var everSubscribed = false;
+
+    // The last connection ended with an access change too.
+    var accessRetried = false;
     while (!_stopped && _isClientUsable()) {
       var subscribed = false;
       var accessChanged = false;
@@ -314,7 +317,7 @@ class SiloHomeEventsWatcher implements HomeWatchStateWatch {
                 if (subscribed || !event.subscribedToUserState) break;
                 subscribed = true;
                 _live = true;
-                backoff = initialBackoff;
+                if (!accessRetried) backoff = initialBackoff;
                 appLogger.d('Silo watch-state events: subscribed');
                 // The first subscription follows a Home read that just ran;
                 // a later one catches up with what the gap missed.
@@ -354,8 +357,13 @@ class SiloHomeEventsWatcher implements HomeWatchStateWatch {
       }
       _live = false;
       if (_stopped) return;
-      // An access change asks for a fresh ticket at once (realtime-api.md).
-      if (accessChanged) continue;
+      // An access change asks for a fresh ticket at once (realtime-api.md); one
+      // that keeps coming back waits like any other lost connection.
+      if (accessChanged && !accessRetried) {
+        accessRetried = true;
+        continue;
+      }
+      if (!accessChanged) accessRetried = false;
       await _sleep(backoff);
       final doubled = backoff * 2;
       backoff = doubled > maxBackoff ? maxBackoff : doubled;

@@ -1139,7 +1139,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
     if (!mounted) return true;
     if (run != null && !run.single) {
       // After this save's busy state clears.
-      Timer.run(_advancePairedRun);
+      Timer(const Duration(milliseconds: 100), _advancePairedRun);
       return true;
     }
     Navigator.of(context).pop(true);
@@ -1167,7 +1167,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
     final run = _pairedRun;
     if (run == null || !mounted) return;
     if (busy) {
-      Timer.run(_advancePairedRun);
+      Timer(const Duration(milliseconds: 100), _advancePairedRun);
       return;
     }
     if (run.queue.isEmpty) {
@@ -1195,7 +1195,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
   void _pairedNotAdded(SiloSignIn signIn) {
     _pairedRun?.outcomes.add(_PairedOutcome(account: signIn.account.username, server: signIn.server.serverName));
     if (identical(_signIn, signIn)) _discardSignIn();
-    Timer.run(_advancePairedRun);
+    Timer(const Duration(milliseconds: 100), _advancePairedRun);
   }
 
   /// "Done" on the summary: leave when an account was saved, else back to

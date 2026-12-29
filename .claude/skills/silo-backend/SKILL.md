@@ -701,6 +701,9 @@ Jellyfin-compatible API the server also hosts. `SiloApi.request` throws on any p
   Not ported: the "Part of …" link on a folded episode's own page, Silo's per-episode
   machine-translation labels on later tabs, TV hero tabs. Tests: `silo_episode_range_test.dart`.
 
+- **2.99.0 (review):** a refresh that lands after its client was unregistered is still persisted; a repeated 4001 /
+  `access_changed` waits (`accessRetried`); a failed `_silopair._tcp` start is retried every 5 s (`startRetry`); the
+  managed downloads' first sync is retried; `MembershipListsClient.ensureMemberships` is a no-op for Silo.
 - **2.98.0 (Silo Android 8041c26c4..c8a015598), player fixes for every backend:** media3's `TsExtractor` drops Dolby Vision
   carried as private data registered `DOVI` (#1619): `transportStreamLacksVideo` (`ExoPlayerCore.kt`) hands such a file to
   mpv, which reads it, instead of asking Silo for a remux. Laced ALAC packets in Matroska share a timestamp in media3

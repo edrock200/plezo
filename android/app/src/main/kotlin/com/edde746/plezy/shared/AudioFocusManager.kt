@@ -22,7 +22,15 @@ class AudioFocusManager(
 
   private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
   private var audioFocusRequest: AudioFocusRequest? = null
-  private var hasAudioFocus: Boolean = false
+  @Volatile private var hasAudioFocus: Boolean = false
+
+  @Volatile private var requested: Boolean = false
+
+  /**
+   * Another app took the focus, perhaps while this player was paused: a resume
+   * has to ask for it again, or both play and calls no longer pause this one.
+   */
+  val wasTaken: Boolean get() = requested && !hasAudioFocus
   var wasPlayingBeforeFocusLoss: Boolean = false
     private set
 
@@ -56,6 +64,7 @@ class AudioFocusManager(
 
   fun requestAudioFocus(): Boolean {
     PlayerDebugLog.d(TAG) { "Requesting audio focus" }
+    requested = true
 
     val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -96,6 +105,12 @@ class AudioFocusManager(
     }
 
     hasAudioFocus = false
+    requested = false
+    wasPlayingBeforeFocusLoss = false
+  }
+
+  /** The user paused: focus coming back does not start playback. */
+  fun forgetResume() {
     wasPlayingBeforeFocusLoss = false
   }
 

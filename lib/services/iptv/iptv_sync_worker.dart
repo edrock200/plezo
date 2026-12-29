@@ -190,6 +190,8 @@ class IptvSyncWorker {
   /// Rows written per batch while a list imports (never the whole list).
   static const importBatch = 2000;
 
+  static final _hasScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
+
   Future<int> _importM3u(IptvConnection c) async {
     final mask = IptvLoginMask.of(c);
     _progress(IptvSyncPhase.playlist);
@@ -207,7 +209,8 @@ class IptvSyncWorker {
     await store.beginVodImport(c.id, IptvGroupKind.movie);
     late final M3uStreamParser parser;
     parser = M3uStreamParser((entry) {
-      if (entry.url.isEmpty) return;
+      // An error page answered with 200 must not become the channel list.
+      if (!_hasScheme.hasMatch(entry.url)) return;
       if (c.m3uMoviesAsVod && looksLikeMovie(entry)) {
         var id = 'm${m3uChannelId(entry)}';
         final dup = seenIds[id] = (seenIds[id] ?? 0) + 1;
@@ -688,6 +691,9 @@ class IptvSyncWorker {
         );
       } catch (e) {
         await pending.catchError((_) {});
+        // Its first part would replace a complete listing.
+        await store.unstageProgrammes(c.id, coveredHere);
+        guideChannelRows = [];
         failures++;
         lastError = e is IptvSyncException ? e.message : 'unreadable guide (${e.runtimeType})';
         appLogger.w('[iptv] guide ${u + 1}/${urls.length} failed: $lastError');

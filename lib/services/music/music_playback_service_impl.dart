@@ -1261,9 +1261,10 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       return;
     }
     final generation = _generation;
-    if (player.state.completed) {
-      // Parked at queue end: restart the current track.
-      await player.seek(Duration.zero);
+    // Parked at queue end: restart the current track, or go on from where it
+    // was scrubbed back to (which ends `completed`).
+    if (player.state.completed || (_tracker == null && _currentSource != null)) {
+      if (player.state.completed) await player.seek(Duration.zero);
       if (!_isCurrentTransport(player, generation)) return;
       final currentTrack = _currentTrack;
       final currentSource = _currentSource;

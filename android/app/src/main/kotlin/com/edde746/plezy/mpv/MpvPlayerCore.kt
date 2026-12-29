@@ -2893,6 +2893,9 @@ class MpvPlayerCore private constructor(
             pausedForAudioFocusLoss = false
           }
         }
+      } else if (audioFocusManager?.wasTaken == true) {
+        // Taken while paused by the user, so a refusal does not hold Play back.
+        audioFocusManager?.requestAudioFocus()
       }
     }
 

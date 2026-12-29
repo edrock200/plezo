@@ -99,6 +99,8 @@ abstract class MediaListPlaybackLauncher {
   /// section (not Plex's shared-items view) whose content is video.
   static bool canShuffleLibrary(MediaLibrary library) {
     if (library.isShared) return false;
+    // [shuffleLibrary] has a queue for these only.
+    if (library.backend != MediaBackend.plex && !library.backend.usesMediaBrowserApi) return false;
     return switch (library.kind) {
       MediaKind.movie || MediaKind.show || MediaKind.clip => true,
       _ => library.defaultBrowseKinds.any((kind) => kind == MediaKind.movie || kind == MediaKind.show),

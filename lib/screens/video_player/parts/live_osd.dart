@@ -110,6 +110,10 @@ extension _VideoPlayerLiveOsdMethods on VideoPlayerScreenState {
       final nn = await _iptvNowNext(channel);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       try {
+        final running = await client.store.recordings(sourceId: client.connection.id);
+        if (running.any((r) => r.channelId == channel.key && r.stop > now && IptvRecorder.instance.isRecording(r.id))) {
+          throw const IptvRecordingExistsException();
+        }
         await IptvRecorder.instance.schedule(
           sourceId: client.connection.id,
           channelId: channel.key,
@@ -119,6 +123,8 @@ extension _VideoPlayerLiveOsdMethods on VideoPlayerScreenState {
           stop: nn.nowEnd != null && nn.nowEnd! > now ? nn.nowEnd! : now + 3600,
         );
         showMainSnackBar(t.liveTv.recordingStarted);
+      } on IptvRecordingExistsException {
+        showMainSnackBar(t.liveTv.alreadyRecording);
       } catch (e) {
         appLogger.w('[iptv] recording from the player not started (${e.runtimeType})');
         showGlobalErrorSnackBar(t.liveTv.recordingFailedToStart);

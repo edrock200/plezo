@@ -40,6 +40,10 @@ abstract interface class MembershipListsClient {
 
   /// The lists this server has, in [SiloMembership.values] order.
   Set<SiloMembership> get membershipKinds;
+
+  /// Reads the lists when nothing is known of them yet, for a server whose
+  /// items don't say whether they are on one. Never throws.
+  Future<void> ensureMemberships();
 }
 
 /// A confirmed membership change, for pages that show the lists.

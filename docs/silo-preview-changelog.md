@@ -4,6 +4,30 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+Another full check of the app, in four parts. These are mostly fixes.
+
+- **IPTV:**
+  - When your provider answers with an error page, your channel list is kept. Before, the page's text could replace the channels.
+  - Editing groups or channels asks for the PIN while groups are locked. Before, the lock could be taken off without it.
+  - Live TV keeps your place when a source is refreshed in the background. Before, it could go blank and jump back to the start.
+  - A recording waits for a source that is not connected yet, and also works when another profile is open.
+  - Recordings that were missed or failed are listed under *Recorded* with the reason.
+  - Movies and series from hidden or locked categories no longer show in *Continue Watching*.
+  - A channel you match to the guide by hand gets its programmes right away.
+  - Series recordings also work for channels in locked groups, and one channel is not recorded twice at the same time.
+- **Default subtitles are followed when the server converts the video.** Before, the server's own choice could be drawn into the picture. *(Plex, Jellyfin and Emby)*
+- **Downloads:** cancelling a download with several files no longer leaves files behind, and a download deleted at the last moment stays deleted.
+- **Android: calls and other apps' sound:** after another app took the sound while Plezilo was paused, playing again pauses the other app, and calls pause Plezilo again.
+- **Music:** playing the last track again after it ended counts as played.
+- **Tofa:**
+  - Deleted downloads are removed from the server's list too.
+  - Posters no longer stay blank after a short connection problem.
+  - *View all* on the *Unwatched* row no longer repeats titles.
+  - With a remote, buttons keep their focus after you press them.
+- **Silo and Tofa:** switching profiles at the wrong moment no longer signs you out.
+- **Silo: "Sign in from a phone"** appears on the phone also when Wi-Fi was not ready when you opened the screen.
+- **Fewer dead ends:** *Shuffle* on a library and *Rate* are only shown where the server supports them.
+
 ## silo-preview-2.98.0
 
 Released 2026-12-28. Android and Windows.

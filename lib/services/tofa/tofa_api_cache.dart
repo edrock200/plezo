@@ -69,6 +69,8 @@ class TofaApiCache extends ApiCache {
       '$serverId:${downloadEndpoint(itemId)}',
       if (record != null) '$serverId:${quickViewEndpoint(record.fileId)}',
     ];
+    // The registration outlives the item: the server is told afterwards.
+    await queueUnregister(serverId, itemId);
     await (database.delete(database.apiCache)..where((t) => t.cacheKey.isIn(keys))).go();
   }
 
@@ -82,10 +84,31 @@ class TofaApiCache extends ApiCache {
     await pin(serverId, downloadEndpoint(itemId));
   }
 
-  Future<void> removeDownloadRecord(ServerId serverId, String itemId) async {
+  /// The downloads removed here that the server still lists.
+  static const _unregisterEndpoint = 'tofa:unregister';
+
+  Future<List<String>> pendingUnregisters(ServerId serverId) async {
+    final ids = (await get(serverId, _unregisterEndpoint))?['ids'];
+    return ids is List ? ids.whereType<String>().toList() : const [];
+  }
+
+  Future<void> _putUnregisters(ServerId serverId, Set<String> ids) async {
+    await put(serverId, _unregisterEndpoint, {'ids': ids.toList()});
+    await pin(serverId, _unregisterEndpoint);
+  }
+
+  /// Forgets [itemId]'s registration here and remembers to end it on the server.
+  Future<void> queueUnregister(ServerId serverId, String itemId) => database.transaction(() async {
+    final record = await getDownloadRecord(serverId, itemId);
+    if (record == null) return;
     final key = '$serverId:${downloadEndpoint(itemId)}';
     await (database.delete(database.apiCache)..where((t) => t.cacheKey.equals(key))).go();
-  }
+    await _putUnregisters(serverId, {...await pendingUnregisters(serverId), record.downloadId});
+  });
+
+  Future<void> unregistered(ServerId serverId, String downloadId) => database.transaction(
+    () async => _putUnregisters(serverId, {...await pendingUnregisters(serverId)}..remove(downloadId)),
+  );
 
   @override
   Future<void> applyWatchState({

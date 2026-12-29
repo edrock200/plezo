@@ -271,7 +271,7 @@ class _JellyfinLiveTvSupport implements LiveTvSupport {
       // player's handling is unchanged.
       throw MediaServerHttpException.from(error);
     }
-    final sources = info['MediaSources'] as List;
+    final sources = info['MediaSources'] as List? ?? const [];
     if (sources.isEmpty) return null;
     final firstSource = sources.first;
     if (firstSource is! Map<String, dynamic>) {
@@ -359,7 +359,7 @@ class _JellyfinLiveTvSupport implements LiveTvSupport {
   /// Close what a negotiation opened after its caller stopped waiting:
   /// nothing will ever play or stop-report it.
   Future<void> _releaseLateNegotiation(Map<String, dynamic> info) async {
-    final source = (info['MediaSources'] as List).firstOrNull;
+    final source = (info['MediaSources'] as List?)?.firstOrNull;
     final liveStreamId = source is Map<String, dynamic> ? _openedLiveStreamId(source) : null;
     if (liveStreamId == null) return;
     appLogger.i('${_client.dialect.productName} Live TV tune answered after its caller gave up; closing its stream');

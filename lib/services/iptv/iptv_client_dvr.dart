@@ -269,7 +269,8 @@ extension IptvClientRules on IptvClient {
     final rules = await store.rules(sourceId: _connection.id);
     if (rules.isEmpty) return 0;
     final now = _now().millisecondsSinceEpoch ~/ 1000;
-    final shown = await shownChannels();
+    // Locked groups too: the gate is closed when rules are looked at.
+    final shown = await _numberedChannels(const {});
     final byEpg = <String, List<IptvShownChannel>>{};
     for (final s in shown) {
       final epg = s.channel.guideKey;

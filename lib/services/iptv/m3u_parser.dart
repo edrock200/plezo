@@ -92,7 +92,10 @@ class M3uEntry {
   String? get tvgId => attr('tvg-id');
   String? get tvgName => attr('tvg-name');
   String? get tvgLogo => attr('tvg-logo') ?? attr('logo');
-  String? get tvgChno => attr('tvg-chno') ?? attr('channel-number') ?? attr('tvg-num') ?? attr('channel-id');
+  String? get tvgChno => attr('tvg-chno') ?? attr('channel-number') ?? attr('tvg-num') ?? _numeric(attr('channel-id'));
+
+  /// `channel-id` is a text id in many playlists.
+  static String? _numeric(String? value) => value == null || double.tryParse(value) == null ? null : value;
   String? get group => attr('group-title') ?? _nonEmpty(extGroup);
   double? get tvgShift => double.tryParse(attr('tvg-shift') ?? attr('timeshift') ?? '');
   String? get catchup => attr('catchup') ?? attr('catchup-type');

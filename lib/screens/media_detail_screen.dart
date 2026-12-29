@@ -68,6 +68,7 @@ import '../services/download_storage_service.dart';
 import '../utils/download_version_utils.dart';
 import '../utils/download_utils.dart';
 import '../services/settings_service.dart';
+import 'settings/tracker_service_info.dart';
 import '../models/transcode_quality_preset.dart';
 import '../services/watch_actions.dart';
 import '../widgets/settings_builder.dart';
@@ -1583,7 +1584,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // against the budget so dropping other chips actually makes room for it.
     Widget? userRatingChip;
     var userRatingChipWidth = 0.0;
-    if (!scoresOnly && !widget.isOffline) {
+    final caps = _getMediaClientForMetadata(context)?.capabilities;
+    final canRate = caps == null || caps.numericUserRating || caps.userFavorites || TrackerServiceInfo.all.isNotEmpty;
+    if (!scoresOnly && !widget.isOffline && canRate) {
       userRatingChip = _buildUserRatingChip(metadata);
       userRatingChipWidth =
           chipPadding +

@@ -1458,7 +1458,16 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
     IptvRecorder.instance.resolver = (sourceId, channelId) async {
       final client = await clientFor(sourceId);
-      return client?.recordingTarget(channelId);
+      if (client != null) return client.recordingTarget(channelId);
+      // Scheduled by a profile that is not the open one (or none is open yet).
+      final stored = await _connections.get(sourceId);
+      if (stored is! IptvConnection || !stored.enabled) return null;
+      final own = await IptvClient.create(stored);
+      try {
+        return await own.recordingTarget(channelId);
+      } finally {
+        own.close();
+      }
     };
     Future<void> expandRules(String sourceId) async {
       final client = await clientFor(sourceId);

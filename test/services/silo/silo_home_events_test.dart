@@ -307,6 +307,18 @@ void main() {
       expect(mints, 2, reason: 'no backoff after an access change');
     });
 
+    test('an access change that keeps coming back waits before the next try', () async {
+      watcher().start();
+      await _settle();
+      for (var i = 0; i < 2; i++) {
+        connections.last.push(_subscribed());
+        await _settle();
+        connections.last.serverClose(4001);
+        await _settle(5);
+      }
+      expect(mints, 2, reason: 'once at once, then with the usual back-off');
+    });
+
     test('a 4001 close without the frame counts as an access change', () async {
       watcher().start();
       await _settle();

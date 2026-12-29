@@ -310,7 +310,18 @@ class LiveTvRecording {
   final String? channelName;
   final DateTime? recordedAt;
 
-  const LiveTvRecording({required this.id, required this.title, this.subtitle, this.channelName, this.recordedAt});
+  /// Why there is nothing to play (`missed`, `channel unavailable`, …), or
+  /// null for a finished recording.
+  final String? failure;
+
+  const LiveTvRecording({
+    required this.id,
+    required this.title,
+    this.subtitle,
+    this.channelName,
+    this.recordedAt,
+    this.failure,
+  });
 }
 
 /// Optional capability of a [LiveTvSupport]: finished recordings to list in
@@ -321,4 +332,7 @@ abstract interface class LiveTvRecordedItems {
 
   /// The title [recording] plays as, or null when the server no longer has it.
   Future<MediaItem?> recordingItem(LiveTvRecording recording);
+
+  /// Takes a failed [recording] off the list.
+  Future<void> removeRecording(LiveTvRecording recording);
 }

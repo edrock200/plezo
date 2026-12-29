@@ -305,6 +305,12 @@ class MultiviewController extends ChangeNotifier {
     if (id != null) await backend.dispose(id).catchError((_) {});
   }
 
+  /// An answer that lands after the screen closed has nobody to tell.
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
   /// Stop every tile and release the players.
   Future<void> close() async {
     if (_closed) return;

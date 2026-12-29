@@ -368,6 +368,7 @@ class TofaClient
         // Artwork URLs are built once per card: have the image token before
         // the server counts as online, so the first Home has its images.
         await _ensureImageToken().timeout(const Duration(seconds: 5)).catchError((_) => null);
+        unawaited(_flushUnregisters());
         return HealthStatus.online;
       }
       if (_sessionExpired || (response.statusCode == 401 && (_api.tokens?.refreshToken ?? '').isEmpty)) {
@@ -440,9 +441,20 @@ class TofaClient
     if (renewIn.isNegative) renewIn = Duration.zero;
     _imageToken = (token: token, expiresAt: now.add(renewIn));
     _imageTokenTimer?.cancel();
-    _imageTokenTimer = Timer(renewIn, () {
-      if (!_closed) unawaited(_ensureImageToken().catchError((_) => null));
-    });
+    _imageTokenTimer = Timer(renewIn, () => unawaited(_renewImageToken()));
+  }
+
+  static const _imageTokenRetry = Duration(seconds: 30);
+
+  /// A renewal that failed is tried again: posters built with the old token
+  /// would stay blank until the next health check.
+  Future<void> _renewImageToken() async {
+    if (_closed) return;
+    await _ensureImageToken().catchError((_) => null);
+    final current = _imageToken;
+    if (_closed || (current != null && DateTime.now().isBefore(current.expiresAt))) return;
+    _imageTokenTimer?.cancel();
+    _imageTokenTimer = Timer(_imageTokenRetry, () => unawaited(_renewImageToken()));
   }
 
   @visibleForTesting
@@ -785,7 +797,11 @@ class TofaClient
     if (TofaMappers.parseCollectionId(id) != null) return _collectionItem(id);
     final mediaId = TofaMappers.mediaIdOf(id);
     final isTitle = mediaId == id;
-    final (d, _) = await (_detail(mediaId, fresh: fresh), isTitle ? _ensureWatchlistIds() : Future<void>.value()).wait;
+    // Side by side; the watchlist read never throws, so a failed detail read
+    // keeps its own error.
+    final watchlist = isTitle ? _ensureWatchlistIds() : Future<void>.value();
+    final d = await _detail(mediaId, fresh: fresh);
+    await watchlist;
     if (d == null) return null;
     final title = _mapDetail(mediaId, d);
     if (title == null) return null;
@@ -1252,6 +1268,12 @@ class TofaClient
 
   @override
   Set<SiloMembership> get membershipKinds => const {SiloMembership.watchlist};
+
+  @override
+  Future<void> ensureMemberships() async {
+    final read = _ensureWatchlistIds();
+    if (_watchlistIds == null) await read.timeout(const Duration(seconds: 3), onTimeout: () {});
+  }
 
   /// Watchlist state for this connection, with the session's presses (the
   /// same store Silo's toggles use). `POST` / `DELETE

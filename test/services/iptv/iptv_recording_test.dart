@@ -247,6 +247,47 @@ void main() {
     expect(calls.last['nextAtMs'], isNull);
   });
 
+  test('a recording waits for a source that is not connected yet', () async {
+    IptvRecorder.unavailableRetry = const Duration(milliseconds: 100);
+    addTearDown(() => IptvRecorder.unavailableRetry = const Duration(seconds: 30));
+    final target = recorder.resolver!;
+    var calls = 0;
+    recorder.resolver = (source, channel) async => ++calls < 3 ? null : target(source, channel);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await recorder.schedule(
+      sourceId: client.connection.id,
+      channelId: (await client.liveTv.fetchChannels()).first.key,
+      title: 'Late source',
+      start: now,
+      stop: now + 3,
+    );
+    await Future<void>.delayed(const Duration(seconds: 5));
+    final done = (await store.recordings()).single;
+    expect((done.state, calls), (IptvRecordingState.completed, 3));
+  });
+
+  test('a missed recording is listed with its reason and can be taken off', () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    IptvRecordingRow missed(String id, int stop) => IptvRecordingRow(
+      id: id,
+      sourceId: client.connection.id,
+      channelId: 'c',
+      title: id,
+      start: stop - 3600,
+      stop: stop,
+      state: IptvRecordingState.scheduled,
+    );
+    await store.putRecording(missed('new', now - 60));
+    await store.putRecording(missed('old', now - 86400 * 15));
+    await recorder.restore();
+    await recorder.restore();
+    final live = client.liveTv as LiveTvRecordedItems;
+    final listed = await live.fetchRecordings();
+    expect(listed.map((r) => (r.title, r.failure)), [('new', 'missed')]);
+    await live.removeRecording(listed.single);
+    expect(await live.fetchRecordings(), isEmpty);
+  });
+
   test('an ended programme cannot be recorded', () async {
     final past = (await client.liveTv.fetchSchedule(
       from: server.now.subtract(const Duration(hours: 3)),

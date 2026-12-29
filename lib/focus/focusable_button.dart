@@ -23,6 +23,10 @@ class FocusableButton extends StatefulWidget {
   /// Whether to use background color instead of border for focus indicator.
   final bool useBackgroundFocus;
 
+  /// For a button disabled only while its own action runs: it keeps the focus
+  /// it has, or a remote would be left with nothing focused.
+  final bool keepFocusWhileBusy;
+
   const FocusableButton({
     super.key,
     required this.child,
@@ -36,6 +40,7 @@ class FocusableButton extends StatefulWidget {
     this.onBack,
     this.autoScroll = true,
     this.useBackgroundFocus = false,
+    this.keepFocusWhileBusy = false,
   });
 
   @override
@@ -56,7 +61,7 @@ class _FocusableButtonState extends State<FocusableButton> {
     return FocusableWrapper(
       autofocus: widget.autofocus && enabled,
       focusNode: widget.focusNode,
-      canRequestFocus: enabled,
+      canRequestFocus: enabled || (widget.keepFocusWhileBusy && _isFocused),
       disableScale: true,
       borderRadius: 100,
       useBackgroundFocus: widget.useBackgroundFocus,

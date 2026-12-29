@@ -129,6 +129,15 @@ parts); otherwise one follow-up runs after it. A failed refresh is not retried f
 earlier success. When some guides of a source fail, `commitProgrammeImport(keepOthers: true)` replaces only the
 channels the others brought. Old programmes are pruned at every guide import.
 
+**2.99.0:** a playlist entry needs an address with a scheme (`_hasScheme`), so an error page answered with 200 is
+"the playlist has no channels" and the old list stays. A guide that fails half way takes its staged rows back
+(`unstageProgrammes`); the failure is recorded beside the success. `refresh(again: true)` always runs once more (a
+channel mapped by hand). A source removed during its refresh is cleared again at the end (`_forgotten`). A recording
+whose channel cannot be resolved is tried every 30 s until its stop; `main.dart`'s resolver builds a client of its own
+for a source no open profile has. Failed recordings stay listed 14 days (`LiveTvRecording.failure`). The group and
+channel editors ask for the PIN while groups are locked (`_openUnlocked`). `LiveTvScreen` keeps its body on reloads;
+`GuideTab.reloadPrograms` keeps position and focus.
+
 **Login in playlist addresses** (`IptvLoginMask`): a `get.php?username=&password=` playlist writes its login into
 every address. `channels.url`, `catchup_source`, `vod.url` and the header guides are stored with a mark in its
 place; `liveUrlOf`, `catchupUrlOf`, `streamUrlFor` and `guideUrls` put it back from the encrypted connection.

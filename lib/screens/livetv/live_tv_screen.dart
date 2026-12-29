@@ -474,8 +474,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   Future<void> _loadChannelsOnce() async {
     if (!mounted) return;
+    // What is on screen stays (with its place and focus) while it is read again.
+    final firstLoad = _channels.isEmpty;
     setState(() {
-      _isLoading = true;
+      _isLoading = firstLoad;
       _error = null;
     });
 
@@ -609,6 +611,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
       _refreshVisibleTabs(multiServer);
       unawaited(_loadRecents(multiServer));
+      if (!firstLoad) {
+        unawaited(_guideTabKey.currentState?.reloadPrograms());
+        unawaited(_whatsOnTabKey.currentState?.reload());
+      }
 
       // Load favorites by backend store: Plex is cloud/account-scoped, Jellyfin per server.
       final favoritesLoad = _loadFavorites(multiServer);
@@ -621,7 +627,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
         }),
       );
 
-      if (allChannels.isNotEmpty && PlatformDetector.shouldUseSideNavigation(context)) {
+      if (firstLoad && allChannels.isNotEmpty && PlatformDetector.shouldUseSideNavigation(context)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _focusCurrentTab();
         });

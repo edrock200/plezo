@@ -102,6 +102,10 @@ class IptvRecorder {
   Future<void> restore() async {
     final now = _nowSeconds();
     for (final r in await store.recordings()) {
+      if (r.state == IptvRecordingState.failed && r.path == null && r.stop < now - failedKept.inSeconds) {
+        await store.deleteRecording(r.id);
+        continue;
+      }
       // 'interrupted' rows are from versions that gave up here, keeping a file
       // no screen listed.
       final cutOff = r.state == IptvRecordingState.recording && !_active.containsKey(r.id);
@@ -125,6 +129,13 @@ class IptvRecorder {
       }
     }
   }
+
+  /// How long a recording that never happened stays listed.
+  static const failedKept = Duration(days: 14);
+
+  /// How soon a recording whose source is not connected yet is tried again.
+  @visibleForTesting
+  static Duration unavailableRetry = const Duration(seconds: 30);
 
   static Future<int> _fileBytes(String? path) async {
     if (path == null) return 0;
@@ -178,12 +189,23 @@ class IptvRecorder {
     return row;
   }
 
+  /// Ends [row] with what its file holds.
+  Future<void> _finish(IptvRecordingRow row, String error) async {
+    final bytes = await _fileBytes(row.path);
+    await _update(
+      row,
+      bytes: bytes,
+      state: bytes > 0 ? IptvRecordingState.completed : IptvRecordingState.failed,
+      error: error,
+    );
+  }
+
   void _arm(IptvRecordingRow row) {
     _timers.remove(row.id)?.cancel();
     final now = _nowSeconds();
     if (row.stop <= now) {
-      // The device slept through it.
-      unawaited(_update(row, state: IptvRecordingState.failed, error: 'missed'));
+      // The device slept through it, or its source never connected.
+      unawaited(_finish(row, 'missed'));
       return;
     }
     final wait = row.start - now;
@@ -207,6 +229,9 @@ class IptvRecorder {
     final row = (await store.recordings()).where((r) => r.id == recordingId).firstOrNull;
     if (row != null && row.state == IptvRecordingState.scheduled) {
       await _update(row, state: IptvRecordingState.cancelled);
+    } else if (row != null && row.state == IptvRecordingState.recording) {
+      // Waiting for its source to carry on: what it has stays.
+      await _finish(row, 'interrupted');
     }
   }
 
@@ -269,6 +294,13 @@ class IptvRecorder {
     _active[row.id] = active;
     unawaited(_reportBackgroundState());
     final target = await resolver?.call(row.sourceId, row.channelId);
+    if (target == null && !active.stopped && !_deleted.contains(row.id) && row.stop > _nowSeconds()) {
+      _active.remove(row.id);
+      if (!active.finished.isCompleted) active.finished.complete();
+      appLogger.w('[iptv] recording waits: channel unavailable');
+      _timers[row.id] = Timer(unavailableRetry, () => _arm(row));
+      return;
+    }
     if (target == null || active.stopped) {
       _active.remove(row.id);
       appLogger.w('[iptv] recording could not start: ${active.stopped ? 'cancelled' : 'channel unavailable'}');

@@ -1179,14 +1179,19 @@ class MultiServerManager {
         // A replaced client still draining can rotate the refresh token of
         // the login session it shares with its replacement; the pair the
         // replacement holds is then dead. Hand the new pair over and persist it.
-        if (live is! SiloClient ||
-            live.connection.refreshToken == updated.refreshToken ||
-            !client.ownsRefreshToken(live.connection.refreshToken)) {
-          return;
+        // With no replacement (profile switch, switched off) the stored row
+        // still holds the retired token, so the new pair is saved; the registry
+        // refuses it for a removed or newer sign-in.
+        if (live != null) {
+          if (live is! SiloClient ||
+              live.connection.refreshToken == updated.refreshToken ||
+              !client.ownsRefreshToken(live.connection.refreshToken)) {
+            return;
+          }
+          live.adoptTokens(updated);
+          toPersist = live.connection;
+          owns = (token) => live.ownsRefreshToken(token) || client.ownsRefreshToken(token);
         }
-        live.adoptTokens(updated);
-        toPersist = live.connection;
-        owns = (token) => live.ownsRefreshToken(token) || client.ownsRefreshToken(token);
       }
       try {
         await onSiloConnectionUpdated?.call(toPersist, owns);
@@ -1332,10 +1337,13 @@ class MultiServerManager {
       if (live != client) {
         // A replaced client still draining rotated the pair its replacement
         // shares: hand the new pair over so the replacement keeps working.
-        if (live is! TofaClient || !client.ownsRefreshToken(live.connection.refreshToken)) return;
-        live.inheritSession(client);
-        toPersist = live.connection;
-        owns = (token) => live.ownsRefreshToken(token) || client.ownsRefreshToken(token);
+        // Without one the new pair is still saved, as for Silo above.
+        if (live != null) {
+          if (live is! TofaClient || !client.ownsRefreshToken(live.connection.refreshToken)) return;
+          live.inheritSession(client);
+          toPersist = live.connection;
+          owns = (token) => live.ownsRefreshToken(token) || client.ownsRefreshToken(token);
+        }
       }
       // Another Tofa profile of the same sign-in (Switch profile copies the
       // pair) must not send the refresh token this rotation retired.

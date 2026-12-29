@@ -234,6 +234,26 @@ void main() {
       expect(server.rotations, 1, reason: 'the dead ref-1 was never sent again');
     });
 
+    test('a refresh that lands after the client was let go is still saved', () async {
+      final m = manager();
+      addTearDown(m.dispose);
+      final persisted = <SiloConnection>[];
+      m.onSiloConnectionUpdated = (c, _) => persisted.add(c);
+      await m.addSiloConnection(_connection());
+      final first = built.single;
+      final gate = Completer<void>();
+      server.refreshGate = gate.future;
+      server.access = 'acc-x';
+      final pending = first.fetchLibraries();
+      await pumpEventQueue();
+      m.disconnectConnection(_connection());
+      gate.complete();
+      server.refreshGate = null;
+      await pending.catchError((_) => <MediaLibrary>[]);
+      await pumpEventQueue();
+      expect(persisted.last.refreshToken, 'ref-2');
+    });
+
     test('a refresh the replaced client had in flight reaches its replacement', () async {
       final m = manager();
       addTearDown(m.dispose);

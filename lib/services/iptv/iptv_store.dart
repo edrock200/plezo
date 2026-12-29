@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 import 'dart:convert';
 import 'dart:io';
 
@@ -929,6 +930,18 @@ class IptvStore {
   Future<void> beginProgrammeImport(String sourceId) =>
       db.customStatement('DELETE FROM programmes_staging WHERE source_id = ?', [sourceId]);
 
+  /// Take back what a guide that failed half way staged for [channels].
+  Future<void> unstageProgrammes(String sourceId, Iterable<String> channels) async {
+    final all = channels.toList();
+    for (var i = 0; i < all.length; i += 500) {
+      final chunk = all.sublist(i, min(i + 500, all.length));
+      await db.customStatement(
+        'DELETE FROM programmes_staging WHERE source_id = ? AND channel IN (${List.filled(chunk.length, '?').join(', ')})',
+        [sourceId, ...chunk],
+      );
+    }
+  }
+
   Future<void> stageProgrammes(String sourceId, List<IptvProgramme> programmes) => _insertMany(
     'INSERT INTO programmes_staging (source_id, channel, start, stop, title, sub_title, descr, category, icon, '
     'episode, season, ep, rating, year, title_lower, is_new) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1503,7 +1516,7 @@ class IptvStore {
   Future<List<IptvProgress>> inProgress(String sourceId, {int limit = 20}) async {
     final rows = await db
         .customSelect(
-          'SELECT * FROM progress WHERE source_id = ? AND watched = 0 AND position_ms > 0 '
+          'SELECT * FROM progress WHERE source_id = ? AND position_ms > 0 '
           'ORDER BY updated_at DESC LIMIT ?',
           variables: [Variable(sourceId), Variable(limit)],
         )
@@ -1665,8 +1678,9 @@ class IptvStore {
     if (ok) {
       await db.customStatement(
         'INSERT OR REPLACE INTO sync_state (source_id, kind, last_success, last_attempt, error, count) '
-        'VALUES (?, ?, ?, ?, NULL, ?)',
-        [sourceId, kind, now, now, count],
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        // Part of it may have failed: one of several guides.
+        [sourceId, kind, now, now, error, count],
       );
     } else {
       await db.customStatement(

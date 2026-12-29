@@ -13,8 +13,14 @@ class IptvLoginMask {
     if (login == null) return IptvLoginMask._(const []);
     final u = login.username;
     final p = login.password;
-    // As typed first, then percent-encoded; the index says which one it was.
-    final forms = {(u, p), (Uri.encodeComponent(u), Uri.encodeComponent(p))}.toList();
+    // As typed, percent-encoded, then exactly as the address spells it (`+`,
+    // lower-case escapes); the index says which one it was.
+    String? raw(String key) => RegExp('[?&]$key=([^&#]*)').firstMatch(connection.m3uUrl)?.group(1);
+    final forms = {
+      (u, p),
+      (Uri.encodeComponent(u), Uri.encodeComponent(p)),
+      (raw('username') ?? u, raw('password') ?? p),
+    }.toList();
     return IptvLoginMask._([
       for (final (i, (user, pass)) in forms.indexed) ...[
         ('/$user/$pass/', '/{login$i}/'),

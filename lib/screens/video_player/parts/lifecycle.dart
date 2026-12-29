@@ -396,7 +396,10 @@ extension _VideoPlayerLifecycleMethods on VideoPlayerScreenState {
     // The countdown holds while backgrounded, so a suspend can land with the
     // Play Next prompt up. The reload below clears the prompt; without it the
     // finished episode parks at its last frame with nothing to advance it.
-    final playNextCountdown = _episode.showPlayNextDialog ? _episode.autoPlayCountdown.value : null;
+    // A card that opened before the end is not at the end: the real one decides.
+    final playNextCountdown = _episode.showPlayNextDialog && !_episode.earlyPlayNext
+        ? _episode.autoPlayCountdown.value
+        : null;
 
     _recordLifecycleState('resumed', action: 'tv_background_suspend_reload');
     final outcome = await _reloadMediaInPlace(
