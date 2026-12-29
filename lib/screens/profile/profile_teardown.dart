@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../database/app_database.dart';
 import '../../database/download_collection_operations.dart';
@@ -26,6 +27,7 @@ import '../../services/api_cache.dart';
 import '../../services/multi_server_manager.dart';
 import '../../services/storage_service.dart';
 import '../../services/system_shelf_service.dart';
+import '../../services/iptv/iptv_source_cleanup.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/global_key_utils.dart';
@@ -379,6 +381,16 @@ Future<void> logoutAllProfiles(BuildContext context) async {
   // doesn't bind to stale tokens or orphaned profile rows.
   await scope.profileConnections.clear();
   await scope.profileRegistry.clear();
+  // An IPTV source keeps its channels, reminders, recordings and playlist copy
+  // on this device, under an id no later sign-in will have.
+  for (final connection in await scope.connections.list()) {
+    if (connection is! IptvConnection) continue;
+    try {
+      await IptvSourceCleanup.remove(connection);
+    } catch (e) {
+      appLogger.w('[iptv] source data not removed at logout (${e.runtimeType})');
+    }
+  }
   await scope.connections.clear();
   await scope.plexHome.clearAll();
   await scope.storage.clearActiveProfileId();

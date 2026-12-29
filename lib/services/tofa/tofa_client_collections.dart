@@ -15,14 +15,17 @@ part of 'tofa_client.dart';
 extension _TofaCollections on TofaClient {
   static const _listTtl = Duration(minutes: 2);
 
-  Future<List<MediaItem>> _collectionsList({AbortController? abort}) {
+  /// Shared by every caller, so no caller's cancellation reaches the read.
+  Future<List<MediaItem>> _collectionsList() {
     final cached = _collectionsCache;
     if (cached != null && DateTime.now().difference(cached.at) < _listTtl) return cached.items;
     final future = () async {
       final (curated, custom) = await (
-        _readCollections('/api/v1/collections', custom: false, abort: abort),
-        _readCollections('/api/v1/collections/custom', custom: true, abort: abort),
+        _readCollections('/api/v1/collections', custom: false),
+        _readCollections('/api/v1/collections/custom', custom: true),
       ).wait;
+      // Half a list shows, but is asked for again next time.
+      if (curated == null || custom == null) _collectionsCache = null;
       if (curated == null && custom == null) {
         throw MediaServerHttpException(type: MediaServerHttpErrorType.unknown, message: 'Tofa collections unavailable');
       }
@@ -42,9 +45,9 @@ extension _TofaCollections on TofaClient {
 
   /// One of the two lists, or null when it failed (logged; the other list
   /// still shows).
-  Future<List<MediaItem>?> _readCollections(String path, {required bool custom, AbortController? abort}) async {
+  Future<List<MediaItem>?> _readCollections(String path, {required bool custom}) async {
     try {
-      final data = await _api.getJson(path, abort: abort);
+      final data = await _api.getJson(path);
       final rows = data is Map && data['collections'] is List ? data['collections'] as List : const [];
       return [
         for (final row in rows.whereType<Map<String, dynamic>>()) ?TofaMappers.collection(row, _ctx, custom: custom),
@@ -91,7 +94,7 @@ extension _TofaCollections on TofaClient {
   }
 
   Future<LibraryPage<MediaItem>> _collectionsPage(int? start, int? size, AbortController? abort) async =>
-      _pageOf(await _collectionsList(abort: abort), start, size);
+      _pageOf(await _collectionsList(), start, size);
 
   Future<LibraryPage<MediaItem>> _collectionMembersPage(
     String collectionId,

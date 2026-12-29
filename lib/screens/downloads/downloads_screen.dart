@@ -12,6 +12,7 @@ import '../../providers/download_provider.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../services/music/music_playback_service.dart';
 import '../../theme/mono_tokens.dart';
+import '../../utils/snackbar_helper.dart';
 import '../../utils/music_navigation.dart';
 import '../../models/download_models.dart';
 import '../../widgets/app_icon.dart';
@@ -116,7 +117,18 @@ class DownloadsScreenState extends State<DownloadsScreen>
     return context.read<MultiServerProvider>().serverManager.getClient(ServerId(serverId));
   }
 
+  /// The client, or a message why nothing happens.
+  MediaServerClient? _clientOrMessage(String globalKey) {
+    final client = _clientForDownload(globalKey);
+    if (client == null) showErrorSnackBar(context, t.downloads.serverNotConnected);
+    return client;
+  }
+
   void _retryDownloads(List<String> globalKeys) {
+    if (globalKeys.isNotEmpty && globalKeys.every((key) => _clientForDownload(key) == null)) {
+      showErrorSnackBar(context, t.downloads.serverNotConnected);
+      return;
+    }
     unawaited(context.read<DownloadProvider>().retryDownloads(globalKeys, _clientForDownload));
   }
 
@@ -270,13 +282,13 @@ class DownloadsScreenState extends State<DownloadsScreen>
                               metadata: downloadProvider.metadata,
                               onPause: downloadProvider.pauseDownload,
                               onResume: (globalKey) {
-                                final client = _clientForDownload(globalKey);
+                                final client = _clientOrMessage(globalKey);
                                 if (client != null) {
                                   downloadProvider.resumeDownload(globalKey, client);
                                 }
                               },
                               onRetry: (globalKey) {
-                                final client = _clientForDownload(globalKey);
+                                final client = _clientOrMessage(globalKey);
                                 if (client != null) {
                                   downloadProvider.retryDownload(globalKey, client);
                                 }

@@ -2190,6 +2190,7 @@
   },
   "downloads": {
     "title": "Downloads",
+    "serverNotConnected": "This download's server isn't connected.",
     "manage": "Manage",
     "tvShows": "TV Shows",
     "movies": "Movies",

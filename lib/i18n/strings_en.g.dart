@@ -5240,6 +5240,9 @@ class Translations$downloads$en {
 	/// en: 'Downloads'
 	String get title => 'Downloads';
 
+	/// en: 'This download's server isn't connected.'
+	String get serverNotConnected => 'This download\'s server isn\'t connected.';
+
 	/// en: 'Manage'
 	String get manage => 'Manage';
 
@@ -12477,6 +12480,7 @@ extension on Translations {
 			'watchTogether.errors.generic' => 'Something went wrong. Try again.',
 			'watchTogether.untitledEpisode' => ({required Object number}) => 'Episode ${number}',
 			'downloads.title' => 'Downloads',
+			'downloads.serverNotConnected' => 'This download\'s server isn\'t connected.',
 			'downloads.manage' => 'Manage',
 			'downloads.tvShows' => 'TV Shows',
 			'downloads.movies' => 'Movies',
@@ -12532,9 +12536,9 @@ extension on Translations {
 			'downloads.downloadOnce' => 'Download once',
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Keep ${count} unwatched',
 			'downloads.editSyncRule' => 'Edit sync rule',
-			'downloads.removeSyncRule' => 'Remove sync rule',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.removeSyncRule' => 'Remove sync rule',
 			'downloads.removeSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"? Downloaded episodes will be kept.',
 			'downloads.removeListSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"?',
 			'downloads.deleteSyncRuleDownloads' => 'Also delete associated downloads',
@@ -13046,9 +13050,9 @@ extension on Translations {
 			'addServer.siloDeviceNewCode' => 'New code. Waiting for approval.',
 			'addServer.siloDeviceSigningIn' => 'Signing in…',
 			'addServer.siloDeviceDenied' => 'Sign-in was declined on the other device.',
-			'addServer.siloDevicePaused' => 'Sign-in paused.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloDevicePaused' => 'Sign-in paused.',
 			'addServer.siloDeviceUnreachable' => ({required Object server}) => 'Can\'t reach ${server}. Check this device\'s connection.',
 			'addServer.siloDeviceTooManyRequests' => 'Too many sign-in attempts. Trying again shortly.',
 			'addServer.siloDeviceFailed' => 'Couldn\'t get a sign-in code.',
