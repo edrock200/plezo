@@ -136,7 +136,7 @@ class DownloadStorageService {
   String _formatEpisodeFileName(MediaItem episode) {
     final season = padNumber(episode.parentIndex ?? 0, 2);
     final ep = padNumber(episode.index ?? 0, 2);
-    final episodeName = _sanitizeFileName(episode.title!);
+    final episodeName = _sanitizeFileName(episode.title ?? episode.id);
     return 'S${season}E$ep - $episodeName ${_itemTag(episode)}';
   }
 
@@ -341,7 +341,7 @@ class DownloadStorageService {
   }
 
   String _getMovieFolderName(MediaItem movie) {
-    return _formatTitleWithYear(movie.title!, movie.year);
+    return _formatTitleWithYear(movie.title ?? movie.id, movie.year);
   }
 
   /// Movie file base name: "Title (YYYY) [{tag}]". The folder stays
@@ -351,7 +351,7 @@ class DownloadStorageService {
   /// Get the folder name for a TV show: "Show Name (YYYY)"
   /// [showYear]: Pass explicitly for episodes (episode.year may differ from show's year)
   String _getShowFolderName(MediaItem metadata, {int? showYear}) {
-    final title = metadata.grandparentTitle ?? metadata.title!;
+    final title = metadata.grandparentTitle ?? metadata.title ?? metadata.id;
     final year = showYear ?? metadata.year;
     return _formatTitleWithYear(title, year);
   }
@@ -374,7 +374,7 @@ class DownloadStorageService {
   /// disc number on multi-disc albums: {D}-{NN} - {Title} [{tag}]. A track
   /// without an index is just the sanitized title and tag.
   String _formatTrackFileName(MediaItem track) {
-    final title = '${_sanitizeFileName(track.title!)} ${_itemTag(track)}';
+    final title = '${_sanitizeFileName(track.title ?? track.id)} ${_itemTag(track)}';
     final trackNumber = track.trackNumber;
     if (trackNumber == null) return title;
     final number = padNumber(trackNumber, 2);

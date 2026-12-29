@@ -1134,17 +1134,27 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     final memberships = await client.fetchCollectionMemberships(titleIds);
     if (isStale()) return;
     final refreshed = <String, DownloadedCollection>{};
+    var complete = true;
     for (final (:collection, :memberIds) in memberships) {
       final pinned = await _downloadManager.pinCollectionForOffline(collection.id, client);
       if (isStale()) return;
-      if (pinned != null) refreshed[collection.id] = (collection: pinned, memberIds: memberIds);
+      // One that could not be read now keeps what was stored, and is asked for
+      // again at the next refresh.
+      if (pinned == null) complete = false;
+      final kept =
+          pinned ??
+          _collections.values
+              .where((entry) => entry.collection.serverId == serverId && entry.collection.id == collection.id)
+              .firstOrNull
+              ?.collection;
+      if (kept != null) refreshed[collection.id] = (collection: kept, memberIds: memberIds);
     }
     await _database.replaceDownloadCollections(
       profileId: profileId,
       serverId: serverId,
       membersByCollection: {for (final entry in refreshed.entries) entry.key: entry.value.memberIds},
       checkedIds: titleIds,
-      syncedAt: now.millisecondsSinceEpoch,
+      syncedAt: complete ? now.millisecondsSinceEpoch : 0,
     );
     if (isStale()) return;
     _collections.removeWhere((_, entry) => entry.collection.serverId == serverId);

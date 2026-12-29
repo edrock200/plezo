@@ -517,7 +517,7 @@ class OfflineWatchSyncService extends ChangeNotifier with DisposableChangeNotifi
           appLogger.i('Active profile changed mid-sync — requeueing remaining watch actions');
           return;
         }
-        if (action.syncAttempts >= maxSyncAttempts) {
+        if (action.syncAttempts >= maxSyncAttempts && !_retryExhausted(action.id)) {
           appLogger.w(
             'Skipping action ${action.id} - exceeded retry limit '
             '(${action.syncAttempts} attempts). Last error: ${action.lastError}',
@@ -559,6 +559,20 @@ class OfflineWatchSyncService extends ChangeNotifier with DisposableChangeNotifi
       _isSyncing = false;
       safeNotifyListeners();
     }
+  }
+
+  /// When this run last tried each action that used up its attempts.
+  final Map<int, DateTime> _exhaustedTriedAt = {};
+  static const _exhaustedRetryInterval = Duration(hours: 6);
+
+  /// An action out of attempts is not lost: Downloads still shows its state, so
+  /// the server is asked again once per run and every few hours.
+  bool _retryExhausted(int actionId) {
+    final now = DateTime.now();
+    final last = _exhaustedTriedAt[actionId];
+    if (last != null && now.difference(last) < _exhaustedRetryInterval) return false;
+    _exhaustedTriedAt[actionId] = now;
+    return true;
   }
 
   Future<String?> _clientScopeIdForItem(ServerId serverId, String itemId) async {
