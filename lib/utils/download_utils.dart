@@ -12,6 +12,7 @@ import '../media/media_server_client.dart';
 import '../database/app_database.dart';
 import '../providers/download_provider.dart';
 import '../providers/multi_server_provider.dart';
+import '../services/download_manager_service.dart';
 import '../services/playlist_items_loader.dart';
 import '../services/settings_service.dart';
 import '../services/silo/silo_client.dart';
@@ -189,6 +190,8 @@ Future<DownloadResult?> showDownloadOptionsAndQueue(
   // Create or update sync rule before queueing (so the rule exists even if queue fails)
   bool syncRuleUpdated = false;
   if (keepSynced) {
+    // Refused before the rule exists: the message says nothing was started.
+    if (await DownloadManagerService.shouldBlockDownloadOnCellular()) throw CellularDownloadBlockedException();
     final syncCount = maxCount ?? 0; // 0 means "all unwatched" for the rule
     final ruleKey = downloadProvider.syncRuleKeyFor(ServerId(metadata.serverId ?? client.serverId), metadata.id);
     syncRuleUpdated = downloadProvider.hasSyncRule(ruleKey);
@@ -357,6 +360,8 @@ Future<DownloadResult?> showListDownloadOptionsAndQueue(
   SyncRuleItem? syncRule;
 
   if (syncChoice == _SyncChoice.keepSynced) {
+    // Refused before the rule exists: the message says nothing was started.
+    if (await DownloadManagerService.shouldBlockDownloadOnCellular()) throw CellularDownloadBlockedException();
     final ruleKey = downloadProvider.syncRuleKeyFor(ServerId(serverId), rootMetadata.id);
     if (downloadProvider.hasSyncRule(ruleKey)) {
       await downloadProvider.updateSyncRuleOptions(ruleKey, downloadFilter: filterString);

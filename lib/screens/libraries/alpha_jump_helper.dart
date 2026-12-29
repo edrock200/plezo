@@ -33,7 +33,8 @@ class AlphaJumpHelper {
     final letterSizes = <String, int>{};
 
     for (final fc in firstCharacters) {
-      final letter = fc.title.toUpperCase();
+      // A row without a letter still counts its titles.
+      final letter = fc.title.isEmpty ? '#' : fc.title.toUpperCase();
       if (fc.size > 0) {
         entries.add((letter: letter, size: fc.size));
         letterSizes[letter] = fc.size;

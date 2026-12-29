@@ -318,7 +318,7 @@ class FailoverHttpClient extends MediaServerHttpClient {
   ///
   /// Returns the retry's response on success. Returns `null` when no accepted
   /// fallback exists (after firing [onAllEndpointsExhausted]) — the caller
-  /// surfaces its original failure. A retry that answers with an error status
+  /// surfaces its original failure. A retry that answers with a server error
   /// is returned as-is (the caller's status handling applies), and a retry that
   /// throws rethrows; both count as exhaustion: the list resets to the
   /// preferred endpoint so the next cascade starts from the best candidate.
@@ -377,7 +377,9 @@ class FailoverHttpClient extends MediaServerHttpClient {
       appLogger.i('Switching $logLabel endpoint after $verb failure');
       await onEndpointSwitch(selectedBaseUrl, persist: false);
       final response = await send();
-      if (response.statusCode < 400) {
+      // A 404 or 403 for this one request is the server's answer, not a dead
+      // endpoint.
+      if (!_shouldAttemptFailover(statusCode: response.statusCode)) {
         appLogger.i('$logLabel endpoint failover retry succeeded');
         await onEndpointSwitch(selectedBaseUrl, persist: true);
         return response;

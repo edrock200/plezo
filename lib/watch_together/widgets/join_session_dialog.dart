@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
+import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/dialog_action_button.dart';
@@ -82,6 +83,13 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
       setState(() {
         _joining = false;
         if (error.code != owp.ErrorCode.cancelled) _error = watchErrorText(error.code);
+      });
+    } catch (error, stackTrace) {
+      appLogger.w('WatchTogether: joining failed', error: error, stackTrace: stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _joining = false;
+        _error = t.watchTogether.errors.generic;
       });
     }
   }

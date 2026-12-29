@@ -142,6 +142,15 @@ bool shouldOpenEpisodeDetailsForActivation({
   return episodeAction == EpisodeAction.details;
 }
 
+String _backendName(MediaBackend backend) => switch (backend) {
+  MediaBackend.plex => 'Plex',
+  MediaBackend.jellyfin => 'Jellyfin',
+  MediaBackend.emby => 'Emby',
+  MediaBackend.silo => 'Silo',
+  MediaBackend.tofa => 'Tofa',
+  MediaBackend.iptv => 'IPTV',
+};
+
 /// Ask which copy a Continue Watching row should open when the row stands for
 /// several — the same title in a 4K and an HD library, or on two servers.
 /// Returns null when the user dismisses the picker.
@@ -154,7 +163,7 @@ Future<MediaItem?> _pickContinueWatchingCopy(BuildContext context, List<MediaIte
     final library = copy.libraryTitle;
     return [
       if (showEpisode && copy.isEpisode) ?formatEpisodeLabel(copy),
-      library ?? copy.serverName ?? copy.backend.dialect?.productName ?? 'Plex',
+      library ?? copy.serverName ?? _backendName(copy.backend),
       ?libraryCopyQualityLabel(copy),
       if (showServer && library != null) ?copy.serverName,
     ].join(' • ');

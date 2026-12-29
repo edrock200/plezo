@@ -2,7 +2,7 @@ import 'url_utils.dart';
 
 class LogRedactionManager {
   // Size limits for bounded sets (FIFO eviction when exceeded)
-  static const int _maxTokens = 50;
+  static const int _maxTokens = 200;
 
   /// Tokens that rotate (Silo access/refresh pairs) live in their own ring,
   /// so a backend that refreshes often can never push a long-lived token
