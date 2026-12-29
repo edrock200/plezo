@@ -1058,7 +1058,28 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
         safeNotifyListeners();
         return;
       }
-      _applyOnDeck(fetched.items, copies: fetched.copies);
+      if (fetched.failedServerIds.isEmpty && fetched.cancelledServerIds.isEmpty) {
+        _applyOnDeck(fetched.items, copies: fetched.copies);
+      } else {
+        // The rows of a server that did not answer stay.
+        final kept = _continueWatchingWithoutServers(_loadedOnDeckServerIds);
+        final merged = await _multiServer.aggregationService.mergeContinueWatching(
+          kept.items,
+          [
+            for (final item in fetched.items)
+              if (_loadedOnDeckServerIds.contains(item.serverId)) item,
+          ],
+          existingCopies: kept.copies,
+          freshCopies: fetched.copies,
+          limit: _continueWatchingProbeLimit,
+        );
+        if (isDisposed) return;
+        if (revision != _contentRevision) {
+          _continueWatchingRefreshQueued = true;
+          return;
+        }
+        _applyOnDeck(merged.items, copies: merged.copies);
+      }
       _recordObservations(observation, fetched.observedItems, fetched.succeededServerIds);
       safeNotifyListeners();
       unawaited(_syncSystemShelf(_onDeck));

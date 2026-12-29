@@ -335,8 +335,9 @@ class _HubDetailScreenState extends State<HubDetailScreen>
           totalCount = result.page.totalCount;
           loadedCount = result.page.items.length;
         } else if (loader == null) {
+          // Without its server, the titles the row had are all there is.
           final page = client == null
-              ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
+              ? LibraryPage<MediaItem>(items: widget.hub.items, totalCount: widget.hub.items.length)
               : await client.fetchMoreHubItemsPage(widget.hub.id, start: 0, size: _pageSize);
           items = _applySectionFilter(page.items);
           totalCount = page.totalCount;

@@ -165,6 +165,10 @@ class ContentStateBuilder<T> extends StatelessWidget {
   /// Callback when user taps retry button
   final VoidCallback onRetry;
 
+  /// Focus of the Retry button, and where Up and Back lead from it.
+  final FocusNode? retryFocusNode;
+  final VoidCallback? onRetryNavigateUp;
+
   /// Builder for the content when items are available
   final Widget Function(List<T> items) builder;
 
@@ -176,6 +180,8 @@ class ContentStateBuilder<T> extends StatelessWidget {
     required this.emptyIcon,
     required this.emptyMessage,
     required this.onRetry,
+    this.retryFocusNode,
+    this.onRetryNavigateUp,
     required this.builder,
   });
 
@@ -191,6 +197,9 @@ class ContentStateBuilder<T> extends StatelessWidget {
         icon: Symbols.error_outline_rounded,
         onRetry: onRetry,
         retryLabel: t.common.retry,
+        actionFocusNode: retryFocusNode,
+        onActionNavigateUp: onRetryNavigateUp,
+        onActionBack: onRetryNavigateUp,
       );
     }
 

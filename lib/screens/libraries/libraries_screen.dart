@@ -164,6 +164,17 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     });
   }
 
+  /// The selected library left the list for good (its server is offline, or it
+  /// was deleted), not just while the list is being read.
+  bool get _selectedLibraryIsGone {
+    final key = _selectedLibraryGlobalKey;
+    if (key == null) return false;
+    final provider = context.read<LibrariesProvider>();
+    return !provider.isLoading &&
+        provider.libraries.isNotEmpty &&
+        !provider.libraries.any((library) => library.globalKey == key);
+  }
+
   /// Initialize the screen with libraries from the provider.
   /// This handles initial library selection and content loading.
   ///
@@ -176,6 +187,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// lands while this is suspended on an await ([refresh]'s stale-resume
   /// entry point).
   Future<void> _initializeWithLibraries() async {
+    if (_selectedLibraryIsGone) setState(() => _selectedLibraryGlobalKey = null);
     if (_selectedLibraryGlobalKey != null) return;
 
     final librariesProvider = context.read<LibrariesProvider>();
@@ -1122,7 +1134,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
         ),
       );
     } else {
-      if (_selectedLibraryGlobalKey == null) _scheduleInitializeWithLibraries();
+      if (_selectedLibraryGlobalKey == null || _selectedLibraryIsGone) _scheduleInitializeWithLibraries();
       body = buildSimpleScroll(body: const SizedBox.shrink());
     }
 

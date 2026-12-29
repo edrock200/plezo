@@ -1057,6 +1057,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final theme = Theme.of(context);
     final continueWatchingHub = _onDeck.isEmpty ? null : _continueWatchingHub;
+    // A pass in the background swaps the rows in place: taking them away while
+    // it runs would lose the scroll position and the focused card.
+    final showLoading = _isLoading && _onDeck.isEmpty && _hubs.isEmpty;
     return Material(
       color: theme.scaffoldBackgroundColor,
       child: Stack(
@@ -1076,9 +1079,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   );
                 },
               ),
-              if (_isLoading) LoadingIndicatorBox.sliver,
+              if (showLoading) LoadingIndicatorBox.sliver,
               if (_errorMessage != null) SliverErrorState(message: _errorMessage!, onRetry: _discover.load),
-              if (!_isLoading && _errorMessage == null) ...[
+              if (!showLoading && _errorMessage == null) ...[
                 if (continueWatchingHub != null)
                   SliverToBoxAdapter(
                     child: HubSection(
@@ -1238,7 +1241,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          if (_isLoading || (_areHubsLoading && browseHubs.isEmpty)) const Center(child: CircularProgressIndicator()),
+          if ((_isLoading || _areHubsLoading) && browseHubs.isEmpty) const Center(child: CircularProgressIndicator()),
           if (_errorMessage != null)
             ErrorStateWidget(
               message: _errorMessage!,

@@ -196,6 +196,7 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
 
   @override
   void dispose() {
+    _retryFocusNode.dispose();
     invalidateLibraryLoad();
     _refreshSubscription?.cancel();
     _liveLibrarySubscription?.cancel();
@@ -431,6 +432,8 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
   /// Message to display when there are no items (empty state)
   String get emptyMessage;
 
+  final _retryFocusNode = FocusNode(debugLabel: 'library_tab_retry');
+
   /// Context string for error messages (e.g., "playlists", "collections")
   String get errorContext;
 
@@ -497,6 +500,8 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
   void focusContentOrChrome() {
     if (hasFocusableContent) {
       focusFirstItem();
+    } else if (_retryFocusNode.context != null) {
+      _retryFocusNode.requestFocus();
     } else {
       focusEmptyState();
     }
@@ -600,6 +605,8 @@ abstract class BaseLibraryTabState<T, W extends BaseLibraryTab<T>> extends State
         emptyIcon: emptyIcon,
         emptyMessage: emptyMessage,
         onRetry: loadItems,
+        retryFocusNode: _retryFocusNode,
+        onRetryNavigateUp: widget.onBack,
         builder: (items) => RefreshIndicator(onRefresh: loadItems, child: buildContent(items)),
       ),
     );

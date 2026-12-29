@@ -1,3 +1,4 @@
+import '../../i18n/strings.g.dart';
 import '../../media/media_backend.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
@@ -109,6 +110,8 @@ abstract final class TofaMappers {
     if (!const {'poster', 'backdrop', 'backdrop_thumb', 'logo'}.contains(kind)) return null;
     return (mediaId: rest.substring(0, slash), kind: kind);
   }
+
+  static String _seasonTitle(int number) => number == 0 ? t.common.specials : t.common.seasonNumber(number: number);
 
   static String? _string(Object? v) => v is String && v.isNotEmpty ? v : (v is num ? v.toString() : null);
 
@@ -637,7 +640,7 @@ abstract final class TofaMappers {
     return TofaMediaItem(
       id: seasonItemId(show.id, seasonId),
       kind: MediaKind.season,
-      title: _string(season['title']),
+      title: _string(season['title']) ?? _seasonTitle(number),
       summary: _string(season['overview']),
       year: _year(season['air_date']),
       originallyAvailableAt: _string(season['air_date']),
@@ -832,7 +835,7 @@ abstract final class TofaMappers {
     return TofaMediaItem(
       id: seasonItemId(show.id, seasonId),
       kind: MediaKind.season,
-      title: _string(json['season_title']),
+      title: _string(json['season_title']) ?? _seasonTitle(number),
       index: number,
       parentId: show.id,
       parentTitle: show.title,
