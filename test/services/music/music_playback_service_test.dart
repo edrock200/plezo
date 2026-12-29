@@ -2041,6 +2041,29 @@ void main() {
       expect(harness.player.openStarts, [null], reason: 'previous discards the resume offset');
     });
 
+    test('play with the server unreachable keeps the queue and its place', () async {
+      final away = [
+        for (final id in ['a1', 'a2', 'a3', 'a4']) _track(id).copyWith(serverId: 'not-connected'),
+      ];
+      await seedParkedSession(tracks: away, position: const Duration(seconds: 42));
+
+      final harness = harnessWithStore();
+      await pumpEventQueue();
+      harness.resolver.failingIds.addAll(['a1', 'a2', 'a3', 'a4']);
+      for (var tries = 0; tries < 4; tries++) {
+        await harness.service.play();
+        await pumpEventQueue();
+        expect(harness.service.status, MusicPlaybackStatus.paused);
+        expect(harness.service.currentTrack?.id, 'a1');
+      }
+      expect(await store().load(), isNotNull);
+
+      harness.resolver.failingIds.clear();
+      await harness.service.play();
+      await pumpEventQueue();
+      expect(harness.player.openStarts, [const Duration(seconds: 42)]);
+    });
+
     test('next while parked advances and plays the following track from the top', () async {
       await seedParkedSession(tracks: [t1, t2], position: const Duration(seconds: 100));
 

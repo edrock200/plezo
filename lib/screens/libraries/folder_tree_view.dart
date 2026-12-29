@@ -82,6 +82,10 @@ class FolderTreeViewState extends State<FolderTreeView> {
   /// bumps the epoch so superseded pagination callbacks are dropped.
   int _loadEpoch = 0;
 
+  /// The same for the listings inside folders: refreshing one after a deletion
+  /// leaves a root listing still arriving alone.
+  int _childEpoch = 0;
+
   /// Stable expand/cache key for an expandable row: the backend folder key
   /// where one exists (Plex `/folder` rows), the item id otherwise.
   String? _folderIdentity(MediaItem item) {
@@ -97,18 +101,18 @@ class FolderTreeViewState extends State<FolderTreeView> {
 
   /// Invalidate in-flight loads (epoch bump) and drop their partial results
   /// so superseded pagination can't leave truncated listings behind.
-  int _supersedeInFlightLoads() {
-    final epoch = ++_loadEpoch;
+  void _supersedeChildLoads() {
+    _childEpoch++;
     for (final id in _loadingFolders) {
       _childrenCache.remove(id);
       _expandedFolders.remove(id);
     }
     _loadingFolders.clear();
-    return epoch;
   }
 
   Future<bool> _loadRootFolders() async {
-    final epoch = _supersedeInFlightLoads();
+    _supersedeChildLoads();
+    final epoch = ++_loadEpoch;
     setState(() {
       _isLoadingRoot = true;
       _errorMessage = null;
@@ -171,7 +175,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
       return;
     }
 
-    final epoch = _loadEpoch;
+    final epoch = _childEpoch;
     var pageDelivered = false;
     setState(() {
       _loadingFolders.add(folderIdentity);
@@ -183,7 +187,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
         client,
         folder,
         onPage: (items) {
-          if (!mounted || epoch != _loadEpoch) return;
+          if (!mounted || epoch != _childEpoch) return;
           pageDelivered = true;
           setState(() {
             _childrenCache[folderIdentity] = items;
@@ -192,7 +196,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
         },
       );
 
-      if (!mounted || epoch != _loadEpoch) return;
+      if (!mounted || epoch != _childEpoch) return;
 
       setState(() {
         _childrenCache[folderIdentity] = children;
@@ -203,7 +207,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
 
       appLogger.d('Loaded ${children.length} children for folder: ${folder.title}');
     } catch (e, stackTrace) {
-      if (!mounted || epoch != _loadEpoch) return;
+      if (!mounted || epoch != _childEpoch) return;
 
       final message = localizedLoadErrorMessage(e, stackTrace, context: t.libraries.folders);
       setState(() {
@@ -239,7 +243,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
       _loadRootFolders();
       return;
     }
-    _supersedeInFlightLoads();
+    _supersedeChildLoads();
     final folderIdentity = _folderIdentity(parent);
     if (folderIdentity != null) {
       setState(() {

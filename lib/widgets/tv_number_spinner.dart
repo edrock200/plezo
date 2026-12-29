@@ -104,16 +104,16 @@ class _TvNumberSpinnerState extends State<TvNumberSpinner> with KeyRepeatHelper<
 
   void _increment() {
     final newValue = widget.value + widget.step;
-    if (newValue <= widget.max) {
-      widget.onChanged(newValue);
-    }
+    _apply(newValue > widget.max ? widget.max : newValue);
   }
 
   void _decrement() {
     final newValue = widget.value - widget.step;
-    if (newValue >= widget.min) {
-      widget.onChanged(newValue);
-    }
+    _apply(newValue < widget.min ? widget.min : newValue);
+  }
+
+  void _apply(int value) {
+    if (value != widget.value) widget.onChanged(value);
   }
 
   KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent event) {

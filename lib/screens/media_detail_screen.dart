@@ -756,6 +756,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           _patchItemEverywhere(normalized.globalKey, normalized);
         }
       });
+      _ensureFallbackOnDeckEpisode();
       // The player's exit position is a watch-state patch every screen lays
       // over its rows. Replace it with the server's resume point (none = 0),
       // so cards elsewhere agree with this page. A played item keeps its
@@ -1049,6 +1050,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           _fullMetadata = refreshedMetadata;
           _onDeckEpisode = refreshedOnDeck;
         });
+        _ensureFallbackOnDeckEpisode();
       }
 
       // Do not refresh seasons/episodes here. The watch event has already

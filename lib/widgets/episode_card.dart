@@ -286,8 +286,11 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                               final titleText = airDate != null
                                   ? (title == null || title.isEmpty ? airDate : title)
                                   : index != null
-                                  ? '${range == null ? index : '$index\u2013${range.end}'}. ${episode.title!}'
-                                  : episode.title!;
+                                  ? [
+                                      '${range == null ? index : '$index\u2013${range.end}'}',
+                                      if (title != null && title.isNotEmpty) title,
+                                    ].join('. ')
+                                  : (title == null || title.isEmpty ? episode.displayTitle : title);
                               return Row(
                                 children: [
                                   if (downloadStatusIcon != null) ...[downloadStatusIcon, const SizedBox(width: 8)],

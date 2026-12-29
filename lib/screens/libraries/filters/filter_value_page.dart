@@ -91,7 +91,10 @@ class _FilterValuePageState extends State<FilterValuePage> {
     return widget.values.where((value) => value.title.toLowerCase().contains(needle)).toList();
   }
 
-  LibraryFilterOperator get _operator => widget.clause?.op ?? LibraryFilterOperator.is_;
+  /// Include or Exclude chosen before a value is.
+  LibraryFilterOperator? _pickedOperator;
+
+  LibraryFilterOperator get _operator => widget.clause?.op ?? _pickedOperator ?? LibraryFilterOperator.is_;
 
   void _emit(List<String> values, LibraryFilterOperator op) {
     widget.onChanged(values.isEmpty ? const [] : [LibraryFilter(field: widget.filter.filter, op: op, values: values)]);
@@ -133,14 +136,20 @@ class _FilterValuePageState extends State<FilterValuePage> {
             selected: selected.isEmpty,
             focusNode: widget.initialFocusNode,
             autofocus: autofocusFirst,
-            onPressed: () => _emit(const [], LibraryFilterOperator.is_),
+            onPressed: () {
+              setState(() => _pickedOperator = null);
+              _emit(const [], LibraryFilterOperator.is_);
+            },
           );
         }
         if (showOperatorRow && index == 1) {
           return FilterIncludeExcludeRow(
             filter: widget.filter,
             operator: _operator,
-            onChanged: (op) => _emit(selected, op),
+            onChanged: (op) {
+              setState(() => _pickedOperator = op);
+              _emit(selected, op);
+            },
           );
         }
         final value = visible[index - headerCount];

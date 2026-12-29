@@ -133,7 +133,10 @@ class _AlphaScrollHandleState extends State<AlphaScrollHandle> with SingleTicker
     widget.onJump(_helper.indexForLetter(letter) ?? 0);
   }
 
-  void _onDragEnd(DragEndDetails _) {
+  void _onDragEnd(DragEndDetails _) => _endDrag();
+
+  void _endDrag() {
+    if (!_isDragging) return;
     setState(() {
       _isDragging = false;
       _dragLetter = null;
@@ -213,6 +216,7 @@ class _AlphaScrollHandleState extends State<AlphaScrollHandle> with SingleTicker
                         onVerticalDragStart: _onDragStart,
                         onVerticalDragUpdate: _onDragUpdate,
                         onVerticalDragEnd: _onDragEnd,
+                        onVerticalDragCancel: _endDrag,
                         child: SizedBox(
                           width: _touchTargetWidth,
                           height: _handleHeight + _touchTargetVerticalPadding * 2,

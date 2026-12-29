@@ -536,7 +536,12 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       } catch (e, st) {
         appLogger.w('Music source resolve failed for ${track.id}', error: e, stackTrace: st);
         if (launchCurrent()) {
-          _handlePlaybackFailure(e);
+          if (_clientFor(track) == null ||
+              (e is PlaybackException && e.reason == PlaybackFailureReason.serverUnavailable)) {
+            _parkUnreachable(track, e);
+          } else {
+            _handlePlaybackFailure(e);
+          }
         }
         return;
       }
@@ -1018,6 +1023,27 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     _handlePlaybackFailure(error);
   }
 
+  /// The track's server can't be reached, and the next tracks are most likely
+  /// on it too: keep the queue where it is, paused as a restored one is, so
+  /// Play tries again.
+  void _parkUnreachable(MediaItem track, Object error) {
+    _markLaunchTerminal('failed', failure: 'playbackFailed');
+    final pending = _pendingRestoreResume;
+    _generation++;
+    _invalidateArmRequests();
+    _cancelTimersAndFinalizeTrack();
+    _currentTrack = track;
+    _currentSource = null;
+    _armed = null;
+    _staleArm = null;
+    _pendingRestoreResume = pending?.globalKey == track.globalKey
+        ? pending
+        : _PendingResume(globalKey: track.globalKey, position: Duration.zero);
+    unawaited(_teardownPlayerAndControls(awaitStop: true));
+    _setStatus(MusicPlaybackStatus.paused, forceNotify: true);
+    _errorsController.add(error);
+  }
+
   /// Shared recovery for resolve/open/player errors: surface, then skip to
   /// the next track; three consecutive strikes stop the session as failed.
   void _handlePlaybackFailure(Object error) {
@@ -1210,8 +1236,9 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       // Remember whether we were playing so interruption-end/route-return
       // can resume. Unlike video, music resumes even while backgrounded —
       // background audio is the product.
-      _resumeAfterInterruption = _player?.state.isActive ?? false;
+      final wasPlaying = _player?.state.isActive ?? false;
       unawaited(pause());
+      _resumeAfterInterruption = wasPlaying;
     } else if (event is AudioInterruptionEndedEvent) {
       if (event.shouldResume && _resumeAfterInterruption) {
         _resumeAfterInterruption = false;
@@ -1246,6 +1273,7 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
 
   @override
   Future<void> play() async {
+    _resumeAfterInterruption = false;
     if (!automotivePlaybackAllowedNow()) {
       appLogger.d('Music play denied while automotive playback is restricted');
       return;
@@ -1300,7 +1328,10 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
   /// command, the sleep timer — takes that ownership away, so parking must not
   /// restart a track somebody deliberately stopped while driving.
   Future<void> _pause({required bool byCar}) async {
-    if (!byCar) _pausedByCarRestriction = false;
+    if (!byCar) {
+      _pausedByCarRestriction = false;
+      _resumeAfterInterruption = false;
+    }
     final player = _player;
     if (player == null || _currentTrack == null) return;
     final generation = _generation;
@@ -1641,7 +1672,8 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       }
       _persistSessionSnapshot(positionOverride: Duration.zero);
       // The cursor already points at what used to be next — open it.
-      unawaited(_advanceTo(_queue.cursor));
+      final wasPlaying = (_player?.state.isActive ?? false) || _status == MusicPlaybackStatus.loading;
+      unawaited(_advanceTo(_queue.cursor, play: wasPlaying));
       return;
     }
     _afterQueueEdit();
@@ -1772,9 +1804,9 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     _staleArm = null;
     _playContext = null;
     _pendingRestoreResume = null;
-    // A user-visible session end (stop, swipe-dismiss, video claim, error
-    // stop): nothing should come back on the next launch.
-    _clearPersistedSession();
+    // A user-visible session end (stop, swipe-dismiss, video claim): nothing
+    // should come back on the next launch. A queue that failed does.
+    if (endStatus != MusicPlaybackStatus.error) _clearPersistedSession();
     _resumeAfterInterruption = false;
     // The vehicle's claim dies with the session: whatever plays next is a fresh
     // decision, and parking must not resume a queue the user never started.
