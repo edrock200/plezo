@@ -190,6 +190,8 @@ class IptvSyncWorker {
   /// Rows written per batch while a list imports (never the whole list).
   static const importBatch = 2000;
 
+  /// A playlist file may list files of this device.
+  static final _isFilePath = RegExp(r'^(/|[a-zA-Z]:[\\/])');
   static final _hasScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
 
   Future<int> _importM3u(IptvConnection c) async {
@@ -210,7 +212,7 @@ class IptvSyncWorker {
     late final M3uStreamParser parser;
     parser = M3uStreamParser((entry) {
       // An error page answered with 200 must not become the channel list.
-      if (!_hasScheme.hasMatch(entry.url)) return;
+      if (!_hasScheme.hasMatch(entry.url) && !(c.m3uFilePath != null && _isFilePath.hasMatch(entry.url))) return;
       if (c.m3uMoviesAsVod && looksLikeMovie(entry)) {
         var id = 'm${m3uChannelId(entry)}';
         final dup = seenIds[id] = (seenIds[id] ?? 0) + 1;

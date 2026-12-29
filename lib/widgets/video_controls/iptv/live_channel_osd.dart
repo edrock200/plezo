@@ -507,7 +507,8 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
           onNavigateRight: index < headerNodes.length - 1 ? () => headerNodes[index + 1].requestFocus() : null,
           onNavigateDown: channels.isEmpty
               ? null
-              : () => _node(_zapper.currentIndex.clamp(0, channels.length - 1)).requestFocus(),
+              // The list's first row in view: others have no row to focus.
+              : () => _node((_scroll.offset / rowHeight).ceil().clamp(0, channels.length - 1)).requestFocus(),
           onBack: _close,
           child: TextButton.icon(
             onPressed: onPressed,
@@ -599,6 +600,8 @@ class _LiveMiniGuideState extends State<LiveMiniGuide> {
           ? () => _node(i - 1).requestFocus()
           : (headerNodes.isEmpty ? null : () => headerNodes.first.requestFocus()),
       onNavigateDown: i < _zapper.channels.length - 1 ? () => _node(i + 1).requestFocus() : null,
+      // A long list is far from its top.
+      onNavigateRight: headerNodes.isEmpty ? null : () => headerNodes.first.requestFocus(),
       onBack: _close,
       child: InkWell(
         onTap: () => unawaited(_tune(i)),

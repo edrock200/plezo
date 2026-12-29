@@ -462,8 +462,14 @@ class GuideTabState extends State<GuideTab>
   /// Reads the programmes again without moving the grid or the focus.
   Future<void> reloadPrograms() => _loadPrograms(keepPosition: true);
 
+  /// A load that ends on the live line is still running: one that replaces it
+  /// has to go there too.
+  bool _scrollToNowPending = false;
+
   Future<void> _loadPrograms({bool keepPosition = false}) async {
     if (!mounted) return;
+    if (keepPosition && _scrollToNowPending) keepPosition = false;
+    _scrollToNowPending = !keepPosition;
     final loadGeneration = ++_programLoadGeneration;
     final requestGridStart = _gridStart;
     final requestGridEnd = _gridEnd;
@@ -498,6 +504,8 @@ class GuideTabState extends State<GuideTab>
         },
         onError: (client, serverInfo, error, stackTrace) {
           if (!_isCurrentProgramLoad(loadGeneration)) return;
+          // What this server gave before stays until it answers again.
+          allPrograms.addAll(_programs.where((p) => p.serverId == serverInfo.serverId));
           appLogger.e('Failed to load programs from server ${serverInfo.serverId}', error: error);
         },
       );
@@ -542,6 +550,7 @@ class GuideTabState extends State<GuideTab>
         return;
       }
 
+      _scrollToNowPending = false;
       if (!keepPosition) _scrollToNow(loadGeneration: loadGeneration);
 
       if (shouldFocus) {
@@ -552,6 +561,7 @@ class GuideTabState extends State<GuideTab>
     } catch (e) {
       if (!_isCurrentProgramLoad(loadGeneration)) return;
       appLogger.e('Failed to load guide programs', error: e);
+      _scrollToNowPending = false;
       setState(() => _isLoading = false);
     }
   }

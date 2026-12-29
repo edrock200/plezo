@@ -15,7 +15,11 @@ mixin _JellyfinImageDownloadMethods on _JellyfinClientInternals {
     if (height != null && !params.containsKey('maxHeight') && !params.containsKey('MaxHeight')) {
       params['maxHeight'] = '$height';
     }
-    params.putIfAbsent('api_key', () => connection.accessToken);
+    // The token only ever goes to the server's own origin.
+    final base = Uri.tryParse(connection.baseUrl);
+    if (base != null && uri.scheme == base.scheme && uri.host == base.host && uri.port == base.port) {
+      params.putIfAbsent('api_key', () => connection.accessToken);
+    }
     return uri.replace(queryParameters: params).toString();
   }
 

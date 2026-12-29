@@ -460,7 +460,7 @@ class _ProgramDetailsSheetContentState extends State<_ProgramDetailsSheetContent
             ],
           ),
           const SizedBox(height: 16),
-          if (buttons.isNotEmpty) Row(children: buttons),
+          if (buttons.isNotEmpty) Wrap(runSpacing: 8, children: buttons),
         ],
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -12,12 +14,14 @@ import '../../mixins/mounted_set_state_mixin.dart';
 import '../../models/livetv_program.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../theme/mono_tokens.dart';
+import '../../utils/error_message_utils.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/loading_indicator_box.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/settings_section.dart';
+import '../libraries/content_state_builder.dart';
 import 'live_tv_actions_mixin.dart';
 import 'livetv_recording_actions.dart';
 import 'livetv_styles.dart';
@@ -43,6 +47,7 @@ class _LiveTvShowScheduleScreenState extends State<LiveTvShowScheduleScreen>
     with LiveTvActionsMixin<LiveTvShowScheduleScreen>, MountedSetStateMixin {
   List<LiveTvProgram> _programs = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   List<LiveTvChannel> get liveTvChannels => widget.channels;
@@ -54,6 +59,26 @@ class _LiveTvShowScheduleScreenState extends State<LiveTvShowScheduleScreen>
   }
 
   Future<void> _loadSchedule() async {
+    try {
+      await _readSchedule();
+    } catch (e, stackTrace) {
+      final message = localizedLoadErrorMessage(e, stackTrace, context: widget.showTitle);
+      setStateIfMounted(() {
+        _isLoading = false;
+        _error = message;
+      });
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    unawaited(_loadSchedule());
+  }
+
+  Future<void> _readSchedule() async {
     final multiServer = context.read<MultiServerProvider>();
     final genericClient = multiServer.getClientForServer(ServerId(widget.serverId));
     if (genericClient == null) {
@@ -138,6 +163,8 @@ class _LiveTvShowScheduleScreenState extends State<LiveTvShowScheduleScreen>
           slivers: [
             if (_isLoading)
               LoadingIndicatorBox.sliver
+            else if (_error case final error?)
+              SliverErrorState(message: error, onRetry: _retry)
             else if (_programs.isEmpty)
               SliverFillRemaining(child: Center(child: Text(t.liveTv.noPrograms)))
             else

@@ -218,7 +218,9 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
     }
 
     final allChannels = <LiveTvChannel>[];
-    for (final provider in _epgProvidersForLineup(lineup)) {
+    final providers = _epgProvidersForLineup(lineup);
+    final failures = <(Object, StackTrace)>[];
+    for (final provider in providers) {
       final isCloudGuide = provider.identifier.startsWith('tv.plex.providers.epg');
       final legacyEndpoint = '/${provider.identifier}/lineups/dvr/channels';
 
@@ -241,11 +243,19 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
       try {
         final response = await _getWithFailover(legacyEndpoint);
         allChannels.addAll(parseChannels(response));
-      } catch (e) {
+      } catch (e, st) {
         appLogger.e('Failed to get EPG channels from ${provider.identifier} via $legacyEndpoint', error: e);
+        failures.add((e, st));
       }
     }
+    _throwIfAllFailed(failures, providers.length);
     return allChannels;
+  }
+
+  /// An unreachable server is not one without channels or programmes.
+  static void _throwIfAllFailed(List<(Object, StackTrace)> failures, int asked) {
+    if (failures.isEmpty || failures.length < asked) return;
+    Error.throwWithStackTrace(failures.first.$1, failures.first.$2);
   }
 
   /// Return EPG providers (already parsed from /media/providers during initialization)
@@ -307,6 +317,7 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
     if (endsAt != null) queryParams['beginsAt<'] = endsAt;
 
     final allPrograms = <LiveTvProgram>[];
+    final failures = <(Object, StackTrace)>[];
 
     for (final provider in providers) {
       try {
@@ -317,11 +328,13 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
         );
         appLogger.d('EPG grid from ${provider.identifier}: ${programs.length} programs');
         allPrograms.addAll(programs);
-      } catch (e) {
+      } catch (e, st) {
         appLogger.e('Failed to get EPG grid from provider ${provider.identifier}', error: e);
+        failures.add((e, st));
       }
     }
 
+    _throwIfAllFailed(failures, providers.length);
     return allPrograms;
   }
 

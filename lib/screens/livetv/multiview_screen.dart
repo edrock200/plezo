@@ -593,7 +593,14 @@ class _MultiviewChannelPickerState extends State<_MultiviewChannelPicker> {
 
   void _close([_PickerChoice? choice]) => Navigator.of(context).pop(choice);
 
-  FocusNode? get _firstBelowSearch => widget.canRemove ? _removeNode : (_shown.isEmpty ? null : _row(0));
+  FocusNode? get _firstBelowSearch => widget.canRemove ? _removeNode : _firstVisibleRow;
+
+  /// Rows out of view are not built and take no focus.
+  FocusNode? get _firstVisibleRow {
+    if (_shown.isEmpty) return null;
+    final top = _scroll.hasClients ? (_scroll.offset / rowHeight).ceil() : 0;
+    return _row(top.clamp(0, _shown.length - 1));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -639,7 +646,7 @@ class _MultiviewChannelPickerState extends State<_MultiviewChannelPicker> {
                     disableScale: true,
                     onSelect: () => _close(const _RemoveChannel()),
                     onNavigateUp: () => _searchNode.requestFocus(),
-                    onNavigateDown: _shown.isEmpty ? null : () => _row(0).requestFocus(),
+                    onNavigateDown: () => _firstVisibleRow?.requestFocus(),
                     onBack: _close,
                     child: ListTile(
                       leading: const AppIcon(Symbols.remove_circle_outline_rounded, color: Colors.white70),
@@ -682,6 +689,7 @@ class _MultiviewChannelPickerState extends State<_MultiviewChannelPicker> {
           ? () => _row(i - 1).requestFocus()
           : () => (widget.canRemove ? _removeNode : _searchNode).requestFocus(),
       onNavigateDown: i < _shown.length - 1 ? () => _row(i + 1).requestFocus() : null,
+      onNavigateRight: _searchNode.requestFocus,
       onBack: _close,
       child: InkWell(
         onTap: () => _close(_PickChannel(channel)),

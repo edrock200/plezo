@@ -92,6 +92,8 @@ abstract class LibraryEventSocket implements LibraryEventChannel {
   int _generation = 0;
 
   int _attempts = 0;
+  Timer? _stableTimer;
+  static const _stableAfter = Duration(seconds: 30);
   bool _running = false;
   bool _disposed = false;
   Timer? _retryTimer;
@@ -258,7 +260,9 @@ abstract class LibraryEventSocket implements LibraryEventChannel {
         return;
       }
       _channel = channel;
-      _attempts = 0;
+      // Only a connection that lasts starts the back-off over: a server that
+      // accepts and closes at once would be tried every few seconds forever.
+      _stableTimer = Timer(_stableAfter, () => _attempts = 0);
       appLogger.d('LibraryEventSocket[$serverId]: connected');
       onConnected();
       _frames = channel.stream.listen(
@@ -306,6 +310,8 @@ abstract class LibraryEventSocket implements LibraryEventChannel {
   }
 
   void _teardownChannel() {
+    _stableTimer?.cancel();
+    _stableTimer = null;
     _pendingConnect?.cancel();
     _pendingConnect = null;
     final channel = _channel;

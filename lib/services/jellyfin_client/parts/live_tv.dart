@@ -28,7 +28,7 @@ mixin _JellyfinLiveTvMethods on _JellyfinClientInternals {
   /// Fetch the user's Live TV channel list. Each `BaseItemDto` of type
   /// `TvChannel` is mapped to a [LiveTvChannel].
   Future<List<LiveTvChannel>> fetchLiveTvChannels() async {
-    final items = await _safeFetchItemsArray('/LiveTv/Channels', {
+    final items = await _fetchItemsArray('/LiveTv/Channels', {
       'userId': connection.userId,
       'enableImages': 'true',
       'enableUserData': 'true',
@@ -65,7 +65,7 @@ mixin _JellyfinLiveTvMethods on _JellyfinClientInternals {
       if (beginsAt != null) 'minEndDate': toDt(beginsAt)!.toIso8601String(),
       if (endsAt != null) 'maxStartDate': toDt(endsAt)!.toIso8601String(),
     };
-    final items = await _safeFetchItemsArray('/LiveTv/Programs', params);
+    final items = await _fetchItemsArray('/LiveTv/Programs', params);
     return items.map(_programFromJson).toList();
   }
 

@@ -266,6 +266,7 @@ class IptvSyncService {
 
   /// Start watching [connection]: refresh what is stale.
   void watch(IptvConnection connection) {
+    _forgotten.remove(connection.id);
     _sources[connection.id] = connection;
     _timer ??= Timer.periodic(const Duration(minutes: 15), (_) {
       if (_started) unawaited(checkAll());
@@ -451,6 +452,7 @@ class IptvSyncService {
     if (_forgotten.contains(c.id)) {
       // Removed meanwhile: nothing else would ever clear what this stored.
       await store.deleteSource(c.id).catchError((_) {});
+      _forgotten.remove(c.id);
       return;
     }
     await _loadStatus(c.id);

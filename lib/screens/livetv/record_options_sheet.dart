@@ -642,6 +642,11 @@ class _TextFieldSettingRow extends StatefulWidget {
 class _TextFieldSettingRowState extends State<_TextFieldSettingRow> with ControllerDisposerMixin {
   late final TextEditingController _controller;
 
+  /// The text is the user's: an emptied field keeps the last value but is not
+  /// filled in again while it is being typed in.
+  bool get _editing =>
+      _controller.text.isEmpty || widget.parseValue(_controller.text)?.toString() == widget.currentValue?.toString();
+
   @override
   void initState() {
     super.initState();
@@ -651,6 +656,7 @@ class _TextFieldSettingRowState extends State<_TextFieldSettingRow> with Control
   @override
   void didUpdateWidget(covariant _TextFieldSettingRow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.setting.id == widget.setting.id && _editing) return;
     final next = widget.currentValue?.toString() ?? '';
     if (next != _controller.text) _controller.text = next;
   }

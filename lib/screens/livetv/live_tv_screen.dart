@@ -463,13 +463,26 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   Future<void> _loadChannels() {
     final inFlight = _channelsLoadFuture;
-    if (inFlight != null) return inFlight;
+    if (inFlight != null) {
+      // It may have read what just changed already: once more after it.
+      _channelsLoadPending = true;
+      return inFlight;
+    }
     late final Future<void> load;
-    load = _loadChannelsOnce().whenComplete(() {
+    load = _drainChannelLoads().whenComplete(() {
       if (identical(_channelsLoadFuture, load)) _channelsLoadFuture = null;
     });
     _channelsLoadFuture = load;
     return load;
+  }
+
+  bool _channelsLoadPending = false;
+
+  Future<void> _drainChannelLoads() async {
+    do {
+      _channelsLoadPending = false;
+      await _loadChannelsOnce();
+    } while (mounted && _channelsLoadPending);
   }
 
   Future<void> _loadChannelsOnce() async {
@@ -560,6 +573,14 @@ class _LiveTvScreenState extends State<LiveTvScreen>
         onError: (client, serverInfo, error, stackTrace) {
           serversFailed++;
           firstFailure ??= error;
+          // The channels this server gave before stay until it answers again.
+          final liveServerKey = _liveServerScopeKey(serverInfo);
+          for (final channel in _channels) {
+            final dedupKey = liveTvChannelScopeKey(channel);
+            if (_liveServerKeyByChannel[dedupKey] != liveServerKey || !seenChannels.add(dedupKey)) continue;
+            liveServerKeyByChannel[dedupKey] = liveServerKey;
+            allChannels.add(channel);
+          }
           appLogger.e('Failed to load channels from server ${serverInfo.serverId}', error: error);
         },
       );

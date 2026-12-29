@@ -968,7 +968,11 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
         final data = seasons.data;
         final items = _itemsArray(data);
         if (items.isNotEmpty && data is Map<String, dynamic>) {
-          await cache.put(ServerId(cacheServerId), seasonsKey, data);
+          try {
+            await cache.put(ServerId(cacheServerId), seasonsKey, data);
+          } catch (e, st) {
+            appLogger.w('JellyfinClient.fetchChildren cache write failed', error: e, stackTrace: st);
+          }
           return _mapItems(items);
         }
       }
@@ -2841,6 +2845,7 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     );
   }
 
+  @override
   Future<List<Map<String, dynamic>>> _fetchItemsArray(
     String path,
     Map<String, dynamic> queryParameters, {
@@ -2853,7 +2858,6 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     return _itemsArray(response.data);
   }
 
-  @override
   Future<List<Map<String, dynamic>>> _safeFetchItemsArray(
     String path,
     Map<String, dynamic> queryParameters, {

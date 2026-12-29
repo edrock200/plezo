@@ -39,6 +39,7 @@ class LiveTvGroupBar extends StatefulWidget {
 class LiveTvGroupBarState extends State<LiveTvGroupBar> {
   final List<FocusNode> _nodes = [];
   final Map<int, GlobalKey> _keys = {};
+  final _scroll = ScrollController();
 
   List<String?> get _values => [null, if (widget.showRecent) LiveTvGroupBar.recentKey, ...widget.groups];
 
@@ -51,6 +52,7 @@ class LiveTvGroupBarState extends State<LiveTvGroupBar> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     for (final n in _nodes) {
       n.dispose();
     }
@@ -63,13 +65,32 @@ class LiveTvGroupBarState extends State<LiveTvGroupBar> {
     _focus(index < 0 ? 0 : index);
   }
 
-  void _focus(int i) {
-    if (i < 0 || i >= _values.length) return;
-    _node(i).requestFocus();
+  /// Chips out of view are not built, and a node without its chip takes no
+  /// focus: scroll there first (their widths differ, so in a few steps).
+  void _focus(int i, {int step = 0}) {
+    if (!mounted || i < 0 || i >= _values.length) return;
     final context = _keys[i]?.currentContext;
     if (context != null) {
+      _node(i).requestFocus();
       Scrollable.ensureVisible(context, alignment: 0.5, duration: const Duration(milliseconds: 150));
+      return;
     }
+    final built = [
+      for (final entry in _keys.entries)
+        if (entry.value.currentContext != null) entry.key,
+    ]..sort();
+    if (built.isEmpty || !_scroll.hasClients) return;
+    if (step >= 12) {
+      _focus(built.first);
+      return;
+    }
+    final position = _scroll.position;
+    final target = step == 0
+        ? position.maxScrollExtent * i / (_values.length - 1)
+        : position.pixels + position.viewportDimension * (i > built.last ? 0.9 : -0.9);
+    _scroll.jumpTo(target.clamp(0.0, position.maxScrollExtent));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus(i, step: step + 1));
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   String _label(String? value) => switch (value) {
@@ -84,6 +105,7 @@ class LiveTvGroupBarState extends State<LiveTvGroupBar> {
     return SizedBox(
       height: 48,
       child: ListView.separated(
+        controller: _scroll,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         itemCount: values.length,
