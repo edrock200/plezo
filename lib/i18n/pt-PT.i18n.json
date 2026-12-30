@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "A procurar servidores ${product} locais...",
     "localMediaBrowserServers": "Servidores ${product} locais",
     "username": "Utilizador",
+    "usernameOrEmail": "Utilizador ou e-mail",
     "password": "Palavra-passe",
     "signIn": "Iniciar sessão",
     "change": "Alterar",

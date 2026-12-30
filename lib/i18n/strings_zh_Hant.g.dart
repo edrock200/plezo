@@ -2408,6 +2408,7 @@ class _Translations$addServer$zh_Hant extends Translations$addServer$zh {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => '正在尋找本機的 ${product} 伺服器…';
 	@override String localMediaBrowserServers({required Object product}) => '本機的 ${product} 伺服器';
 	@override String get username => '使用者名稱';
+	@override String get usernameOrEmail => '使用者名稱或電子郵件';
 	@override String get password => '密碼';
 	@override String get signIn => '登入';
 	@override String get change => '變更';
@@ -5658,6 +5659,7 @@ extension on TranslationsZhHant {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => '正在尋找本機的 ${product} 伺服器…',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => '本機的 ${product} 伺服器',
 			'addServer.username' => '使用者名稱',
+			'addServer.usernameOrEmail' => '使用者名稱或電子郵件',
 			'addServer.password' => '密碼',
 			'addServer.signIn' => '登入',
 			'addServer.change' => '變更',

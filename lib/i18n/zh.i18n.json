@@ -2514,6 +2514,7 @@
     "searchingLocalMediaBrowserServers": "正在查找本地 ${product} 服务器…",
     "localMediaBrowserServers": "本地 ${product} 服务器",
     "username": "用户名",
+    "usernameOrEmail": "用户名或邮箱",
     "password": "密码",
     "signIn": "登录",
     "change": "更改",

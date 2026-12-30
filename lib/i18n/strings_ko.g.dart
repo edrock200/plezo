@@ -2407,6 +2407,7 @@ class _Translations$addServer$ko extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => '로컬 ${product} 서버를 찾는 중...';
 	@override String localMediaBrowserServers({required Object product}) => '로컬 ${product} 서버';
 	@override String get username => '사용자 이름';
+	@override String get usernameOrEmail => '사용자 이름 또는 이메일';
 	@override String get password => '비밀번호';
 	@override String get signIn => '로그인';
 	@override String get change => '변경';
@@ -5657,6 +5658,7 @@ extension on TranslationsKo {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => '로컬 ${product} 서버를 찾는 중...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => '로컬 ${product} 서버',
 			'addServer.username' => '사용자 이름',
+			'addServer.usernameOrEmail' => '사용자 이름 또는 이메일',
 			'addServer.password' => '비밀번호',
 			'addServer.signIn' => '로그인',
 			'addServer.change' => '변경',

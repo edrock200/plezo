@@ -2417,6 +2417,7 @@ class _Translations$addServer$hu extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Helyi ${product} szerverek keresése...';
 	@override String localMediaBrowserServers({required Object product}) => 'Helyi ${product} szerverek';
 	@override String get username => 'Felhasználónév';
+	@override String get usernameOrEmail => 'Felhasználónév vagy e-mail-cím';
 	@override String get password => 'Jelszó';
 	@override String get signIn => 'Bejelentkezés';
 	@override String get change => 'Módosítás';
@@ -5669,6 +5670,7 @@ extension on TranslationsHu {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Helyi ${product} szerverek keresése...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Helyi ${product} szerverek',
 			'addServer.username' => 'Felhasználónév',
+			'addServer.usernameOrEmail' => 'Felhasználónév vagy e-mail-cím',
 			'addServer.password' => 'Jelszó',
 			'addServer.signIn' => 'Bejelentkezés',
 			'addServer.change' => 'Módosítás',

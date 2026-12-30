@@ -2417,6 +2417,7 @@ class _Translations$addServer$tr extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Yerel ${product} sunucuları aranıyor...';
 	@override String localMediaBrowserServers({required Object product}) => 'Yerel ${product} sunucuları';
 	@override String get username => 'Kullanıcı adı';
+	@override String get usernameOrEmail => 'Kullanıcı adı veya e-posta';
 	@override String get password => 'Şifre';
 	@override String get signIn => 'Giriş Yap';
 	@override String get change => 'Değiştir';
@@ -5669,6 +5670,7 @@ extension on TranslationsTr {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Yerel ${product} sunucuları aranıyor...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Yerel ${product} sunucuları',
 			'addServer.username' => 'Kullanıcı adı',
+			'addServer.usernameOrEmail' => 'Kullanıcı adı veya e-posta',
 			'addServer.password' => 'Şifre',
 			'addServer.signIn' => 'Giriş Yap',
 			'addServer.change' => 'Değiştir',

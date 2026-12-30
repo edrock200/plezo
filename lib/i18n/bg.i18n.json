@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Търсене на локални ${product} сървъри...",
     "localMediaBrowserServers": "Локални ${product} сървъри",
     "username": "Потребителско име",
+    "usernameOrEmail": "Потребителско име или имейл",
     "password": "Парола",
     "signIn": "Вход",
     "change": "Промени",

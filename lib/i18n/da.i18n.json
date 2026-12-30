@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Leder efter lokale ${product}-servere...",
     "localMediaBrowserServers": "Lokale ${product}-servere",
     "username": "Brugernavn",
+    "usernameOrEmail": "Brugernavn eller e-mail",
     "password": "Adgangskode",
     "signIn": "Log ind",
     "change": "Ændr",

@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Mahalliy ${product} serverlari qidirilmoqda...",
     "localMediaBrowserServers": "Mahalliy ${product} serverlari",
     "username": "Foydalanuvchi nomi",
+    "usernameOrEmail": "Foydalanuvchi nomi yoki e-pochta",
     "password": "Parol",
     "signIn": "Kirish",
     "change": "Oʻzgartirish",

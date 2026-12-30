@@ -2417,6 +2417,7 @@ class _Translations$addServer$uz extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Mahalliy ${product} serverlari qidirilmoqda...';
 	@override String localMediaBrowserServers({required Object product}) => 'Mahalliy ${product} serverlari';
 	@override String get username => 'Foydalanuvchi nomi';
+	@override String get usernameOrEmail => 'Foydalanuvchi nomi yoki e-pochta';
 	@override String get password => 'Parol';
 	@override String get signIn => 'Kirish';
 	@override String get change => 'Oʻzgartirish';
@@ -5669,6 +5670,7 @@ extension on TranslationsUz {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Mahalliy ${product} serverlari qidirilmoqda...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Mahalliy ${product} serverlari',
 			'addServer.username' => 'Foydalanuvchi nomi',
+			'addServer.usernameOrEmail' => 'Foydalanuvchi nomi yoki e-pochta',
 			'addServer.password' => 'Parol',
 			'addServer.signIn' => 'Kirish',
 			'addServer.change' => 'Oʻzgartirish',

@@ -2498,6 +2498,7 @@
     "searchingLocalMediaBrowserServers": "正在尋找本機的 ${product} 伺服器…",
     "localMediaBrowserServers": "本機的 ${product} 伺服器",
     "username": "使用者名稱",
+    "usernameOrEmail": "使用者名稱或電子郵件",
     "password": "密碼",
     "signIn": "登入",
     "change": "變更",

@@ -2534,6 +2534,7 @@
     "searchingLocalMediaBrowserServers": "Поиск локальных серверов ${product}...",
     "localMediaBrowserServers": "Локальные серверы ${product}",
     "username": "Имя пользователя",
+    "usernameOrEmail": "Имя пользователя или эл. почта",
     "password": "Пароль",
     "signIn": "Войти",
     "change": "Изменить",

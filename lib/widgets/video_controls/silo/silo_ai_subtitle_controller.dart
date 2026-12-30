@@ -158,7 +158,17 @@ class SiloAiSubtitleController extends ChangeNotifier {
     if (audioPos >= audioSources.length) audioPos = 0;
     targetCode ??= _initialTarget(preferredTarget);
     notifyListeners();
+    await _refreshQuota();
+  }
+
+  int _quotaRead = 0;
+  bool _disposed = false;
+
+  /// Only the newest read counts: an older answer may predate a job's end.
+  Future<void> _refreshQuota() async {
+    final read = ++_quotaRead;
     final q = await _client.aiQuota();
+    if (_disposed || read != _quotaRead || q == null) return;
     quota = q;
     notifyListeners();
   }
@@ -259,7 +269,6 @@ class SiloAiSubtitleController extends ChangeNotifier {
       if (phase == SiloAiPhase.running) _startPolling();
     } on SiloSubtitleException catch (e) {
       _endLive();
-      if (e.statusCode == 429) quota = await _client.aiQuota();
       _fail(e.message ?? t.videoControls.siloSubtitles.failed);
     } catch (e) {
       _endLive();
@@ -492,6 +501,7 @@ class SiloAiSubtitleController extends ChangeNotifier {
       job = null;
       phase = SiloAiPhase.idle;
       notifyListeners();
+      if (!fromSubtitles) unawaited(_refreshQuota());
     } else if (read.isFailed) {
       _stopPolling();
       _endLive();
@@ -530,6 +540,9 @@ class SiloAiSubtitleController extends ChangeNotifier {
     error = message;
     job = null;
     notifyListeners();
+    // The server gives a failed job's share of the allowance back (Silo
+    // Android #1656).
+    if (!fromSubtitles) unawaited(_refreshQuota());
     // The sheet may be closed while the job ran (Silo Android #545): say why
     // over the player. Reopening the sheet shows it too.
     if (announce) _tools.notify(t.videoControls.siloSubtitles.failedWithReason(reason: message), error: true);
@@ -537,6 +550,7 @@ class SiloAiSubtitleController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _stopPolling();
     _endLive();
     liveRevision.dispose();

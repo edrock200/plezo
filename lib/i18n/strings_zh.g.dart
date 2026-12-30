@@ -2407,6 +2407,7 @@ class Translations$addServer$zh extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => '正在查找本地 ${product} 服务器…';
 	@override String localMediaBrowserServers({required Object product}) => '本地 ${product} 服务器';
 	@override String get username => '用户名';
+	@override String get usernameOrEmail => '用户名或邮箱';
 	@override String get password => '密码';
 	@override String get signIn => '登录';
 	@override String get change => '更改';
@@ -5689,6 +5690,7 @@ extension on TranslationsZh {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => '正在查找本地 ${product} 服务器…',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => '本地 ${product} 服务器',
 			'addServer.username' => '用户名',
+			'addServer.usernameOrEmail' => '用户名或邮箱',
 			'addServer.password' => '密码',
 			'addServer.signIn' => '登录',
 			'addServer.change' => '更改',

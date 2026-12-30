@@ -2417,6 +2417,7 @@ class _Translations$addServer$kk extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Жергілікті ${product} серверлері ізделуде...';
 	@override String localMediaBrowserServers({required Object product}) => 'Жергілікті ${product} серверлері';
 	@override String get username => 'Пайдаланушы аты';
+	@override String get usernameOrEmail => 'Пайдаланушы аты немесе эл. пошта';
 	@override String get password => 'Құпия сөз';
 	@override String get signIn => 'Кіру';
 	@override String get change => 'Өзгерту';
@@ -5669,6 +5670,7 @@ extension on TranslationsKk {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Жергілікті ${product} серверлері ізделуде...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Жергілікті ${product} серверлері',
 			'addServer.username' => 'Пайдаланушы аты',
+			'addServer.usernameOrEmail' => 'Пайдаланушы аты немесе эл. пошта',
 			'addServer.password' => 'Құпия сөз',
 			'addServer.signIn' => 'Кіру',
 			'addServer.change' => 'Өзгерту',

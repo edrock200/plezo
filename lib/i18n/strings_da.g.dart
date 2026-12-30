@@ -2417,6 +2417,7 @@ class _Translations$addServer$da extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Leder efter lokale ${product}-servere...';
 	@override String localMediaBrowserServers({required Object product}) => 'Lokale ${product}-servere';
 	@override String get username => 'Brugernavn';
+	@override String get usernameOrEmail => 'Brugernavn eller e-mail';
 	@override String get password => 'Adgangskode';
 	@override String get signIn => 'Log ind';
 	@override String get change => 'Ændr';
@@ -5669,6 +5670,7 @@ extension on TranslationsDa {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Leder efter lokale ${product}-servere...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Lokale ${product}-servere',
 			'addServer.username' => 'Brugernavn',
+			'addServer.usernameOrEmail' => 'Brugernavn eller e-mail',
 			'addServer.password' => 'Adgangskode',
 			'addServer.signIn' => 'Log ind',
 			'addServer.change' => 'Ændr',

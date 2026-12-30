@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Yerel ${product} sunucuları aranıyor...",
     "localMediaBrowserServers": "Yerel ${product} sunucuları",
     "username": "Kullanıcı adı",
+    "usernameOrEmail": "Kullanıcı adı veya e-posta",
     "password": "Şifre",
     "signIn": "Giriş Yap",
     "change": "Değiştir",

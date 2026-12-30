@@ -612,6 +612,52 @@ void main() {
         controller.dispose();
       });
     });
+    test('a failed transcription reads the allowance again', () async {
+      var used = 5;
+      extra = (request, path) {
+        if (path.endsWith('/subtitles/ai/status')) {
+          return _json({'state': 'available', 'allowed': true, 'enabled': true, 'transcribe_enabled': true});
+        }
+        if (path.endsWith('/subtitles/ai/quota')) {
+          return _json({'limited': true, 'limit': 5, 'used': used, 'remaining': 5 - used, 'period': 'day'});
+        }
+        if (path.endsWith('/subtitles/ai/translate')) {
+          used = 4;
+          return _json(_job('failed'), 202);
+        }
+        return null;
+      };
+      final c = await playing();
+      final controller = SiloAiSubtitleController.of(
+        SiloSubtitleTools(
+          client: c,
+          itemId: 'movie:m1',
+          position: () => Duration.zero,
+          isCurrent: () => true,
+          applyStored: (_) async => SubtitleDownloadApplyOutcome.applied,
+          notify: (message, {error = false}) {},
+        ),
+      );
+      await controller.open(preferredTarget: 'de');
+      controller.setFromSubtitles(true);
+      expect(controller.quota?.exhausted, isTrue);
+      await controller.submit();
+      expect(controller.phase, SiloAiPhase.failed);
+      controller.setFromSubtitles(false);
+      used = 5;
+      expect(controller.quotaExhausted, isTrue, reason: 'a job from subtitles does not use the allowance');
+
+      used = 4;
+      await controller.open();
+      expect(controller.quotaExhausted, isFalse);
+      used = 5;
+      // The job itself took the last one; its failure gives it back.
+      await controller.submit();
+      await pumpEventQueue();
+      expect(controller.phase, SiloAiPhase.failed);
+      expect(controller.quota?.used, 4);
+      controller.dispose();
+    });
     test('shows the live cues the server streams, then swaps in the stored track', () async {
       var reads = 0;
       extra = (request, path) {

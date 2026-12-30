@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Söker efter lokala ${product}-servrar...",
     "localMediaBrowserServers": "Lokala ${product}-servrar",
     "username": "Användarnamn",
+    "usernameOrEmail": "Användarnamn eller e-post",
     "password": "Lösenord",
     "signIn": "Logga in",
     "change": "Ändra",

@@ -1362,7 +1362,7 @@ class _AddSiloScreenState extends State<AddSiloScreen> with AsyncFormStateMixin,
             textInputAction: TextInputAction.next,
             onFieldSubmitted: busy ? null : (_) => _passwordFocus.requestFocus(),
             decoration: InputDecoration(
-              labelText: t.addServer.username,
+              labelText: t.addServer.usernameOrEmail,
               prefixIcon: const AppIcon(Symbols.person_rounded, fill: 1),
             ),
             validator: (v) => v == null || v.trim().isEmpty ? t.addServer.required : null,

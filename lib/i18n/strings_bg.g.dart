@@ -2417,6 +2417,7 @@ class _Translations$addServer$bg extends Translations$addServer$en {
 	@override String searchingLocalMediaBrowserServers({required Object product}) => 'Търсене на локални ${product} сървъри...';
 	@override String localMediaBrowserServers({required Object product}) => 'Локални ${product} сървъри';
 	@override String get username => 'Потребителско име';
+	@override String get usernameOrEmail => 'Потребителско име или имейл';
 	@override String get password => 'Парола';
 	@override String get signIn => 'Вход';
 	@override String get change => 'Промени';
@@ -5669,6 +5670,7 @@ extension on TranslationsBg {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Търсене на локални ${product} сървъри...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Локални ${product} сървъри',
 			'addServer.username' => 'Потребителско име',
+			'addServer.usernameOrEmail' => 'Потребителско име или имейл',
 			'addServer.password' => 'Парола',
 			'addServer.signIn' => 'Вход',
 			'addServer.change' => 'Промени',

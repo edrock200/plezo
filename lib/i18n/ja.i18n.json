@@ -2514,6 +2514,7 @@
     "searchingLocalMediaBrowserServers": "ローカルの${product}サーバーを検索中…",
     "localMediaBrowserServers": "ローカルの${product}サーバー",
     "username": "ユーザー名",
+    "usernameOrEmail": "ユーザー名またはメールアドレス",
     "password": "パスワード",
     "signIn": "サインイン",
     "change": "変更",

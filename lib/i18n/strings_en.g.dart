@@ -6516,6 +6516,9 @@ class Translations$addServer$en {
 	/// en: 'Username'
 	String get username => 'Username';
 
+	/// en: 'Username or email'
+	String get usernameOrEmail => 'Username or email';
+
 	/// en: 'Password'
 	String get password => 'Password';
 
@@ -12986,6 +12989,7 @@ extension on Translations {
 			'addServer.searchingLocalMediaBrowserServers' => ({required Object product}) => 'Looking for local ${product} servers...',
 			'addServer.localMediaBrowserServers' => ({required Object product}) => 'Local ${product} servers',
 			'addServer.username' => 'Username',
+			'addServer.usernameOrEmail' => 'Username or email',
 			'addServer.password' => 'Password',
 			'addServer.signIn' => 'Sign in',
 			'addServer.change' => 'Change',
@@ -13049,9 +13053,9 @@ extension on Translations {
 			'addServer.siloDeviceWaiting' => 'Waiting for approval',
 			'addServer.siloDeviceNewCode' => 'New code. Waiting for approval.',
 			'addServer.siloDeviceSigningIn' => 'Signing in…',
-			'addServer.siloDeviceDenied' => 'Sign-in was declined on the other device.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.siloDeviceDenied' => 'Sign-in was declined on the other device.',
 			'addServer.siloDevicePaused' => 'Sign-in paused.',
 			'addServer.siloDeviceUnreachable' => ({required Object server}) => 'Can\'t reach ${server}. Check this device\'s connection.',
 			'addServer.siloDeviceTooManyRequests' => 'Too many sign-in attempts. Trying again shortly.',

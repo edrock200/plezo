@@ -2526,6 +2526,7 @@
     "searchingLocalMediaBrowserServers": "Suche nach lokalen ${product}-Servern …",
     "localMediaBrowserServers": "Lokale ${product}-Server",
     "username": "Benutzername",
+    "usernameOrEmail": "Benutzername oder E-Mail",
     "password": "Passwort",
     "signIn": "Anmelden",
     "change": "Ändern",

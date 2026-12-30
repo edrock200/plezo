@@ -4,6 +4,9 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: subtitles made from the sound.** After a transcription fails, the number you have left is read again right away. Before, the button could stay off although the server had given the try back.
+- **Silo sign-in** now says that you can use your username or your email address.
+
 ## silo-preview-2.99.0
 
 Released 2026-12-29. Android and Windows.

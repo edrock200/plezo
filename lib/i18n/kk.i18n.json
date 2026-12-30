@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Жергілікті ${product} серверлері ізделуде...",
     "localMediaBrowserServers": "Жергілікті ${product} серверлері",
     "username": "Пайдаланушы аты",
+    "usernameOrEmail": "Пайдаланушы аты немесе эл. пошта",
     "password": "Құпия сөз",
     "signIn": "Кіру",
     "change": "Өзгерту",

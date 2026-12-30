@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Zoeken naar lokale ${product}-servers...",
     "localMediaBrowserServers": "Lokale ${product}-servers",
     "username": "Gebruikersnaam",
+    "usernameOrEmail": "Gebruikersnaam of e-mailadres",
     "password": "Wachtwoord",
     "signIn": "Inloggen",
     "change": "Wijzigen",

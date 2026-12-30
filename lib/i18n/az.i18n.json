@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Yerli ${product} serverləri axtarılır...",
     "localMediaBrowserServers": "Yerli ${product} serverləri",
     "username": "İstifadəçi adı",
+    "usernameOrEmail": "İstifadəçi adı və ya e-poçt",
     "password": "Şifrə",
     "signIn": "Daxil ol",
     "change": "Dəyişdir",

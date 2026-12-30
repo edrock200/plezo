@@ -2498,6 +2498,7 @@
     "searchingLocalMediaBrowserServers": "로컬 ${product} 서버를 찾는 중...",
     "localMediaBrowserServers": "로컬 ${product} 서버",
     "username": "사용자 이름",
+    "usernameOrEmail": "사용자 이름 또는 이메일",
     "password": "비밀번호",
     "signIn": "로그인",
     "change": "변경",

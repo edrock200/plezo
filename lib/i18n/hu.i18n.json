@@ -2510,6 +2510,7 @@
     "searchingLocalMediaBrowserServers": "Helyi ${product} szerverek keresése...",
     "localMediaBrowserServers": "Helyi ${product} szerverek",
     "username": "Felhasználónév",
+    "usernameOrEmail": "Felhasználónév vagy e-mail-cím",
     "password": "Jelszó",
     "signIn": "Bejelentkezés",
     "change": "Módosítás",
