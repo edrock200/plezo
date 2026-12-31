@@ -4437,6 +4437,18 @@ class Translations$liveTv$en {
 	/// en: 'This channel can't be played right now.'
 	String get tofaChannelUnavailable => 'This channel can\'t be played right now.';
 
+	/// en: 'No live stream is free right now. Try again later.'
+	String get siloChannelLimit => 'No live stream is free right now. Try again later.';
+
+	/// en: 'This channel has to be converted, which the server can't do for you right now.'
+	String get siloChannelConversion => 'This channel has to be converted, which the server can\'t do for you right now.';
+
+	/// en: 'An administrator stopped this channel.'
+	String get siloChannelStopped => 'An administrator stopped this channel.';
+
+	/// en: '${count} short programs'
+	String shortPrograms({required Object count}) => '${count} short programs';
+
 	/// en: 'Nothing is on this channel right now.'
 	String get tofaChannelOffAir => 'Nothing is on this channel right now.';
 
@@ -12180,6 +12192,10 @@ extension on Translations {
 			'liveTv.recordingFailed' => 'Couldn\'t schedule recording',
 			'liveTv.finishedRecordings' => 'Recorded',
 			'liveTv.tofaChannelUnavailable' => 'This channel can\'t be played right now.',
+			'liveTv.siloChannelLimit' => 'No live stream is free right now. Try again later.',
+			'liveTv.siloChannelConversion' => 'This channel has to be converted, which the server can\'t do for you right now.',
+			'liveTv.siloChannelStopped' => 'An administrator stopped this channel.',
+			'liveTv.shortPrograms' => ({required Object count}) => '${count} short programs',
 			'liveTv.tofaChannelOffAir' => 'Nothing is on this channel right now.',
 			'liveTv.recordingUnavailable' => 'This recording is no longer on the server.',
 			'liveTv.cancelRecordingUnsupported' => 'This server doesn\'t let apps cancel a single scheduled recording.',
@@ -12535,12 +12551,12 @@ extension on Translations {
 			'downloads.includeSpecials' => 'Include Specials',
 			'downloads.howManyEpisodes' => 'How many episodes?',
 			'downloads.invalidEpisodeCount' => 'Enter a valid episode count.',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.keepSynced' => 'Keep synced',
 			'downloads.downloadOnce' => 'Download once',
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Keep ${count} unwatched',
 			'downloads.editSyncRule' => 'Edit sync rule',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.removeSyncRule' => 'Remove sync rule',
 			'downloads.removeSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"? Downloaded episodes will be kept.',
 			'downloads.removeListSyncRuleConfirm' => ({required Object title}) => 'Stop syncing "${title}"?',
@@ -13049,12 +13065,12 @@ extension on Translations {
 			'addServer.siloNoSignInMethod' => 'This server offers no sign-in method this app can use. Check the server\'s sign-in settings.',
 			'addServer.siloApiVersionUnsupported' => ({required Object version}) => 'This Silo server uses API version ${version}, which this app does not support yet.',
 			'addServer.siloUnreadableAnswer' => 'The server sent an answer this app could not read. Try again.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloDeviceGettingCode' => 'Getting a sign-in code…',
 			'addServer.siloDeviceWaiting' => 'Waiting for approval',
 			'addServer.siloDeviceNewCode' => 'New code. Waiting for approval.',
 			'addServer.siloDeviceSigningIn' => 'Signing in…',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloDeviceDenied' => 'Sign-in was declined on the other device.',
 			'addServer.siloDevicePaused' => 'Sign-in paused.',
 			'addServer.siloDeviceUnreachable' => ({required Object server}) => 'Can\'t reach ${server}. Check this device\'s connection.',

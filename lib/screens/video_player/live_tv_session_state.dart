@@ -99,6 +99,9 @@ class LiveTvSessionState {
   bool retrying = false;
   bool retryFailed = false;
 
+  /// When a stream's end last tuned its channel again.
+  DateTime? lastEndRetune;
+
   /// Whether the timeline heartbeat should restart when the app resumes
   /// from the background (it is suspended on hide).
   bool resumeTimelineOnResume = false;

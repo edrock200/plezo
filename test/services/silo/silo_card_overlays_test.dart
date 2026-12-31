@@ -413,7 +413,7 @@ void main() {
       expect(classic.border, 0x26FFFFFF);
       final vibrant = SiloOverlayPaint.of(SiloOverlayLook.of('vibrant', null), '#f5c518');
       expect(vibrant.fill, 0xFFF5C518);
-      expect(vibrant.text, 0xFFFFFFFF);
+      expect(vibrant.text, 0xFF000000);
       final square = SiloOverlayPaint.of(SiloOverlayLook.of('square', null), '#fa320a');
       expect(square.accentLeft, 0xFFFA320A);
       expect(square.text, 0xFFFA320A);

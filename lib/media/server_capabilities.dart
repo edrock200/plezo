@@ -165,6 +165,8 @@ class ServerCapabilities {
   /// (`trickplay_v1` sprite sheets, per file); no live TV, folder browsing or
   /// metadata editing in this client yet.
   static const ServerCapabilities silo = ServerCapabilities(
+    // Channels, guide and playing one (`/tv/*`); no recording.
+    liveTv: true,
     videoTranscoding: true,
     richHubs: true,
     numericUserRating: true,

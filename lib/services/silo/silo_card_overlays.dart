@@ -1453,7 +1453,7 @@ class SiloOverlayPaint {
         border = 0x26FFFFFF;
       case 'vibrant':
         fill = hasAccent ? _opaque(accentColor) : 0xF2DCDCDC;
-        text = hasAccent ? 0xFFFFFFFF : 0xFF000000;
+        text = hasAccent ? siloOverlayReadableOn(accentColor) : 0xFF000000;
       case 'pill':
         fill = hasAccent ? siloOverlayMix(accentColor, 0.20, 0xB314141E) : 0xB314141E;
         border = 0x26FFFFFF;
@@ -1480,6 +1480,11 @@ class SiloOverlayPaint {
     if (look.fill != null) fill = accentFill ? siloOverlayMix(accentColor, 0.30, look.fill!) : look.fill;
     var textOverride = look.textColor;
     if (textOverride == null && solid != null) textOverride = siloOverlayReadableOn(solid);
+    // The preset picked its text for the accent fill; on a see-through fill the
+    // badge stands on the artwork, where white reads (Silo Android #1672).
+    if (textOverride == null && solid == null && strategy == SiloAccentStrategy.background && look.fill != null) {
+      textOverride = 0xFFFFFFFF;
+    }
     if (textOverride != null && !accentText) text = _opaque(textOverride);
     if (look.borderColor != null && !(hasAccent && strategy == SiloAccentStrategy.border)) border = look.borderColor;
     // A border the preset does not colour takes the text's colour, as CSS's
@@ -1539,4 +1544,5 @@ double siloOverlayContrast(int a, int b) {
 double siloCssBlurRadius(double blur) => math.max((blur / 2 - 0.5) / 0.57735, 0);
 
 /// Black or white, whichever reads better on [color].
-int siloOverlayReadableOn(int color) => _luminance(color) > 0.4 ? 0xFF000000 : 0xFFFFFFFF;
+int siloOverlayReadableOn(int color) =>
+    siloOverlayContrast(color, 0xFF000000) >= siloOverlayContrast(color, 0xFFFFFFFF) ? 0xFF000000 : 0xFFFFFFFF;

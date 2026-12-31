@@ -969,3 +969,14 @@ with the start, keeps the first request open while the index is read, and splits
 extractor always gets the file's own bytes; anything unexpected falls back to a plain request. It takes part only when Dart
 marks the media `isDirectFile` (`allowsParallelRequests`: never conversions, live or IPTV) and the host is not a home address.
 Logcat tag `FastStart`. Not ported: Silo's reading of only part of an MP4's `moov`, so large MP4 indexes still load whole.
+
+## Live TV (`silo_client_live.dart`, Silo Android #1598 / #1608, silo-server `docs/tv-api.md`)
+- Shown while `GET /tv/capabilities` says `state: available` and `allowed`; 404/405/501 is a server without it.
+- `POST /tv/channels/{id}/tune` decides: `session_required` (live: `/session`, read until `ready`, heartbeat, `DELETE`) or `on_air`
+  (scheduled: the file through `/playback/start` with `origin: tv`, `progress_persistence: client`). One `player_instance_id` per
+  client; a zap names the session shown in `replace_session_id`. The `master_url` is a bearer address: registered for redaction.
+- The player opens a scheduled channel as a file (`LiveTvFileStream`) and tunes again when a stream ends (`LiveTvRetunesAtEnd`).
+- The guide reads 50 channels a page (at most 40 pages), then rows on screen one by one (`LiveTvGuideOnDemand`), kept 60 s.
+  Summaries (description, artwork) only for lineups up to 100 channels.
+- Not built: `quick_start` parts, rewinding, choosing among versions, On Now rows on Home, the `tv` events, recording (Silo has none).
+- Tests: `test/services/silo/silo_live_tv_test.dart`. Not yet seen on a real server.

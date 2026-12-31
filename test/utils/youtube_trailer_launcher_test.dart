@@ -35,20 +35,20 @@ void main() {
     test('a TV tries the YouTube TV app with the watch page first', () {
       expect(youtubeAndroidIntents('abc', isTv: true), const [
         AndroidViewIntent('https://www.youtube.com/watch?v=abc', package: youtubeTvPackage),
-        AndroidViewIntent('vnd.youtube:abc'),
+        AndroidViewIntent('vnd.youtube://abc'),
         AndroidViewIntent('https://www.youtube.com/watch?v=abc'),
       ]);
     });
 
     test('a phone tries the YouTube app link, then the watch page', () {
       expect(youtubeAndroidIntents('abc', isTv: false), const [
-        AndroidViewIntent('vnd.youtube:abc'),
+        AndroidViewIntent('vnd.youtube://abc'),
         AndroidViewIntent('https://www.youtube.com/watch?v=abc'),
       ]);
     });
 
     test('channel arguments carry url and package', () {
-      expect(const AndroidViewIntent('vnd.youtube:abc').toMap(), {'url': 'vnd.youtube:abc', 'package': null});
+      expect(const AndroidViewIntent('vnd.youtube://abc').toMap(), {'url': 'vnd.youtube://abc', 'package': null});
     });
   });
 

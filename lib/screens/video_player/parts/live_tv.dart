@@ -63,6 +63,22 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
     return _retryLiveStream();
   }
 
+  /// The stream of a channel that goes on elsewhere ended. One that ends again
+  /// at once is failing, and climbs the ladder instead.
+  void _retuneEndedLiveStream() {
+    if (_shuttingDown || _live.retrying || _hasFatalPlaybackError) return;
+    final now = DateTime.now();
+    final last = _live.lastEndRetune;
+    _live.lastEndRetune = now;
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) {
+      if (_live.fallbackLevel < maxLiveFallbackLevel) _beginLiveLadderRetry();
+      return;
+    }
+    appLogger.i('Live stream ended; tuning the channel again');
+    _live.retrying = true;
+    unawaited(_retryLiveStream());
+  }
+
   /// A playback restart proves the current ladder level works; refill it.
   void _resetLiveLadderOnPlaybackRestart() {
     _live.fallbackLevel = 0;
@@ -255,9 +271,11 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
     // video outranks keeping subtitles — a failed burn re-apply drops them.
     MediaSubtitleTrack? recoveredSubtitle;
     CaptureBuffer? recoveredCaptureBuffer;
+    LiveTvPlaybackSession? recoveredSession;
     final result = await runLiveStreamRetry<LiveTvPlaybackSession>(
       recover: () => session.recover(directStream: ds, directStreamAudio: dsa),
       lookupStreamUrl: (recovered) async {
+        recoveredSession = recovered;
         recoveredCaptureBuffer = recovered.captureBuffer;
         recoveredSubtitle = LiveTvSessionState.remapSubtitleSelection(recovered.subtitleTracks, _live.selectedSubtitle);
         if (recoveredSubtitle != null) {
@@ -272,7 +290,13 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
       open: (streamUrl) async {
         _live.markStreamRestartedAtLiveEdge(recoveredCaptureBuffer);
         final targetEpoch = recoveredCaptureBuffer == null ? null : _live.streamStartEpoch.round();
-        await _openLiveStream(currentPlayer, streamUrl, targetEpoch: targetEpoch, applyOptions: false);
+        await _openLiveStream(
+          currentPlayer,
+          streamUrl,
+          targetEpoch: targetEpoch,
+          applyOptions: false,
+          headerSession: recoveredSession,
+        );
       },
       isCurrent: isCurrent,
       adoptSession: (recovered) {
@@ -326,8 +350,10 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
     // A session that needs headers on its stream (an IPTV channel's
     // user-agent or referrer) sends them with every open of its URLs.
     final source = headerSession ?? _live.session;
+    final file = source is LiveTvFileStream ? source as LiveTvFileStream : null;
     final media = Media(
       streamUrl,
+      start: file?.startPosition,
       headers: {
         'Accept-Language': 'en',
         if (source is LiveTvStreamHeaders) ...(source as LiveTvStreamHeaders).streamHeaders,
@@ -338,7 +364,7 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
       if (applyOptions) await _setLiveStreamOptions(player);
       if (_shuttingDown || !_launchCurrent) return false;
       onOpenStarted?.call();
-      await player.open(media, play: playNow, isLive: true);
+      await player.open(media, play: playNow, isLive: file == null);
       return true;
     }
 

@@ -127,7 +127,7 @@ These features used services the Plezy project runs or registered, which a fork 
 [^jf]: Jellyfin only.
 [^mb]: Jellyfin and Emby only.
 [^plex]: Plex only.
-[^silo]: Silo support covers movies and TV shows, including downloads of the original file. Playlists, live TV, music and audiobooks are not available for Silo servers yet.
+[^silo]: Silo support covers movies and TV shows, including downloads of the original file. Playlists, music and audiobooks are not available for Silo servers yet.
 [^connect]: Requires connecting the service under Settings > Services.
 [^hdr]: In-app HDR toggle on Windows, macOS, iOS, tvOS, and Linux — Linux needs a colour-managed Wayland compositor. Dolby Vision on Android, macOS, and Apple TV.
 [^pass]: Desktop, Android TV, and Apple TV.
@@ -209,7 +209,7 @@ The old Downloader codes (7329550, 4196538) and `silo-android-latest` links serv
 
 ### Not yet supported for Silo
 
-Music, audiobooks and e-books (those libraries are hidden), playlists, live TV, seek-preview thumbnails, metadata editing, library scans, sign-in through a browser (OIDC) or a network identity provider, and Silo's server-side download registry (downloads made by Plezilo do not appear in Silo's download list). Sign-in tokens refresh automatically, but a video watched for longer than the server's access-token lifetime (usually an hour) may fail to seek near the end.
+Music, audiobooks and e-books (those libraries are hidden), playlists, recording live TV, seek-preview thumbnails, metadata editing, library scans, sign-in through a browser (OIDC) or a network identity provider, and Silo's server-side download registry (downloads made by Plezilo do not appear in Silo's download list). Sign-in tokens refresh automatically, but a video watched for longer than the server's access-token lifetime (usually an hour) may fail to seek near the end.
 
 ### Troubleshooting
 

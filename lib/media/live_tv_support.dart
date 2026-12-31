@@ -132,6 +132,17 @@ abstract interface class LiveTvStreamHeaders {
   Map<String, String> get streamHeaders;
 }
 
+/// Optional capability of a [LiveTvPlaybackSession]: its stream is a file (a
+/// channel made of library titles), opened as one from [startPosition].
+abstract interface class LiveTvFileStream {
+  Duration get startPosition;
+}
+
+/// Optional capability of a [LiveTvPlaybackSession]: when its stream ends, the
+/// channel goes on elsewhere (its next programme, or a stream that changed
+/// shape) and [LiveTvPlaybackSession.recover] finds it.
+abstract interface class LiveTvRetunesAtEnd {}
+
 /// Optional capability of a [LiveTvSupport] whose guide is filled on demand,
 /// a channel at a time (an IPTV provider's per-channel guide): the guide grid
 /// says which channels it has on screen, and reads the schedule again when

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show Listenable, ValueNotifier, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
@@ -36,6 +36,7 @@ import '../../media/media_source_info.dart';
 import '../../media/playback_report_metadata.dart';
 import '../../media/remote_trailer.dart';
 import '../../media/server_capabilities.dart';
+import '../../models/livetv_capture_buffer.dart';
 import '../../models/livetv_channel.dart';
 import '../../models/livetv_program.dart';
 import '../../models/transcode_quality_preset.dart';
@@ -43,8 +44,10 @@ import '../../mpv/mpv.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/external_ids.dart';
 import '../../utils/global_key_utils.dart';
+import '../../utils/json_utils.dart';
 import '../../utils/log_redaction_manager.dart';
 import '../../utils/media_server_http_client.dart';
+import '../../utils/media_server_timeouts.dart';
 import '../../utils/url_utils.dart';
 import '../../utils/watch_state_notifier.dart';
 import '../api_cache.dart';
@@ -93,6 +96,7 @@ part 'silo_client_subtitles.dart';
 part 'silo_client_track_prefs.dart';
 part 'silo_client_requests.dart';
 part 'silo_client_downloads.dart';
+part 'silo_client_live.dart';
 
 /// [MediaServerClient] for a Silo server, spoken over the `/api/v2` REST
 /// contract only (the same surface Silo's Android TV app and the Siku Roku
@@ -3110,7 +3114,9 @@ class SiloClient
   }
 
   @override
-  LiveTvSupport get liveTv => const _SiloNoLiveTv();
+  late final LiveTvSupport liveTv = _SiloLiveTvSupport(this);
+
+  final _SiloLiveState _tv = _SiloLiveState();
 
   @override
   Future<MediaItem> stampLibrary(MediaItem item) async {
@@ -3124,46 +3130,6 @@ class SiloClient
   /// [artworkStorageKey] drops their rotating signature for the local key.
   @override
   List<DownloadArtworkSpec> resolveDownloadArtwork(MediaItem item) => buildArtworkSpecs(item, (path) => path);
-}
-
-/// Silo has no live TV.
-class _SiloNoLiveTv implements LiveTvSupport {
-  const _SiloNoLiveTv();
-
-  @override
-  LiveTvDvrSupport? get dvr => null;
-
-  @override
-  Future<bool> isAvailable() async => false;
-
-  @override
-  Future<List<LiveTvChannel>> fetchChannels({String? lineup}) async => const [];
-
-  @override
-  Future<List<LiveTvProgram>> fetchSchedule({DateTime? from, DateTime? to}) async => const [];
-
-  @override
-  Future<LiveTvPlaybackSession?> startPlayback(
-    String channelKey, {
-    String? dvrKey,
-    TranscodeQualityPreset quality = TranscodeQualityPreset.original,
-  }) async => null;
-
-  @override
-  Future<String> buildFavoriteChannelSource({String? lineup}) async => '';
-
-  @override
-  String get favoriteStoreKey => 'silo';
-
-  @override
-  FavoriteChannelPersistenceMode get favoritePersistenceMode => FavoriteChannelPersistenceMode.serverSlice;
-
-  @override
-  Future<List<FavoriteChannel>> fetchFavoriteChannels({bool migrate = true, void Function()? checkCurrent}) async =>
-      const [];
-
-  @override
-  Future<void> setFavoriteChannels(List<FavoriteChannel> channels, {void Function()? checkCurrent}) async {}
 }
 
 /// Cursors of one catalog query at one page size.

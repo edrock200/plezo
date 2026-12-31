@@ -7,6 +7,9 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
     // HLS playlist refreshes or crosses a discontinuity.
     if (widget.isLive) {
       _logVideoCompleted('live');
+      if (_live.session is LiveTvRetunesAtEnd && _transitionGate.transition == PlaybackTransition.idle) {
+        _retuneEndedLiveStream();
+      }
       return;
     }
     // Ignore spurious EOF from the old file during an in-place media-source

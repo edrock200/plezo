@@ -76,12 +76,13 @@ class AndroidViewIntent {
 
 /// The intents Silo's Android apps try, in order (`openYoutubeTrailer`): on
 /// a TV the YouTube TV app with the watch page; then any app for
-/// `vnd.youtube:<id>` (the YouTube app); then the watch page in any app.
+/// `vnd.youtube://<id>` (the YouTube app); then the watch page in any app.
 List<AndroidViewIntent> youtubeAndroidIntents(String videoId, {required bool isTv}) {
   final watchPage = youtubeWatchUrl(videoId);
   return [
     if (isTv) AndroidViewIntent(watchPage, package: youtubeTvPackage),
-    AndroidViewIntent('vnd.youtube:${Uri.encodeComponent(videoId)}'),
+    // SmartTube before 33.07 reads the id only after the slashes.
+    AndroidViewIntent('vnd.youtube://${Uri.encodeComponent(videoId)}'),
     AndroidViewIntent(watchPage),
   ];
 }
