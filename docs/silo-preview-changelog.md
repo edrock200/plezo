@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.102.0
+
+Released 2026-12-31. Android and Windows.
+
 - **Silo: Live TV.** If your Silo server has TV channels, they now show under *Live TV*: the guide, the channel list with its groups, and your favorites, which are shared with Silo's other apps. Both kinds of channels play: real live channels, and channels the server makes from your library. When a program ends, the next one starts. Not there yet: rewinding live channels, recording, and Silo's *On Now* rows on Home.
 - **Silo: badges on posters** pick black or white text, whichever reads better.
 - **Trailers** open in SmartTube too. *(Android TV)*
