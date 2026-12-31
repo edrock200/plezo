@@ -1481,7 +1481,14 @@ class SiloClient
     final response = await _api.send(
       'GET',
       '/api/v2/catalog',
-      query: {'source': 'query', 'q': text, 'limit': limit.clamp(1, 100), 'image_size': _imageSize},
+      query: {
+        'source': 'query',
+        'q': text,
+        'limit': limit.clamp(1, 100),
+        // The number of matches is never shown (Silo Android #1636).
+        'skip_total': 'true',
+        'image_size': _imageSize,
+      },
       abort: abort,
     );
     final data = response.data is Map<String, dynamic> ? response.data as Map<String, dynamic> : null;

@@ -4,6 +4,8 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: search asks the server for less.** It no longer makes the server count every match, a number Plezilo never shows. On large libraries results can come sooner.
+
 ## silo-preview-2.100.0
 
 Released 2026-12-30. Android and Windows.
