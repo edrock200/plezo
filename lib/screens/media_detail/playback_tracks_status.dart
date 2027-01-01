@@ -243,12 +243,14 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
   }
 
   /// The edition of [item]'s version at [index] when it is a Silo item with
-  /// two or more editions; null otherwise.
+  /// two or more editions, or whose only one has a name (Silo Android #1704);
+  /// null otherwise.
   MetadataLineText? _siloEditionLabel(MediaItem item, int index) {
     if (item is! SiloMediaItem) return null;
     final versions = item.mediaVersions;
     if (versions == null || index < 0 || index >= versions.length) return null;
-    if (versions.map((v) => v.name ?? '').toSet().length < 2) return null;
-    return MetadataLineText(versions[index].name ?? t.mediaMenu.standardEdition, dropPriority: 1);
+    final name = versions[index].name;
+    if (name == null && versions.every((v) => v.name == null)) return null;
+    return MetadataLineText(name ?? t.mediaMenu.standardEdition, dropPriority: 1);
   }
 }

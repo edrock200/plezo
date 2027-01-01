@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+- **Silo: a second subtitle language.** Silo can now keep a fallback subtitle language with your profile. Plezilo uses it when a title has no full subtitles in your first language. You set it in Silo's own app or website.
+- **Silo: no more subtitles in a language you didn't choose.** With subtitles set to *Always on* but no language, Plezilo no longer starts just any track. Forced subtitles (the ones that only translate foreign lines) now only start when they match the language you hear.
+- **Silo: a title's edition** (such as *Director's Cut*) also shows when it's the only one.
+
 ## silo-preview-2.102.0
 
 Released 2026-12-31. Android and Windows.

@@ -277,7 +277,13 @@ class SiloTrackPrefs {
         signature = pendingSignature is Map ? pendingSignature : null;
       }
     }
-    return SiloSubtitleStartPrefs(language: language, mode: mode, showForced: forced == true, signature: signature);
+    return SiloSubtitleStartPrefs(
+      language: language,
+      fallbackLanguage: watch?['effective_subtitle_fallback_language']?.toString(),
+      mode: mode,
+      showForced: forced == true,
+      signature: signature,
+    );
   }
 
   /// The subtitle a Silo episode starts with: a port of Silo's
@@ -292,16 +298,15 @@ class SiloTrackPrefs {
     if (candidates.isEmpty) return const SiloSubtitleStart.noChange();
     final mode = (prefs.mode?.trim().toLowerCase() ?? '').isEmpty ? 'auto' : prefs.mode!.trim().toLowerCase();
     final audioKey = languageKey(audioLanguage);
-    if (mode == 'off') {
-      // Off still shows foreign dialogue when forced subtitles are on: the
-      // forced track in the language of the audio, else nothing.
-      if (!prefs.showForced || audioKey == null) return const SiloSubtitleStart.off();
-      final forced = _best(
-        candidates.where((c) => c.forced && languageKey(c.language) == audioKey),
-        language: audioLanguage,
-      );
-      return forced == null ? const SiloSubtitleStart.off() : SiloSubtitleStart.select(forced.id);
-    }
+    // Forced lines translate what the audio leaves foreign, so only the forced
+    // track in the audio's own language helps (Silo Android #1628).
+    final forcedForAudio = !prefs.showForced || audioKey == null
+        ? null
+        : _best(candidates.where((c) => c.forced && languageKey(c.language) == audioKey), language: audioLanguage);
+    final onlyForced = forcedForAudio == null
+        ? const SiloSubtitleStart.off()
+        : SiloSubtitleStart.select(forcedForAudio.id);
+    if (mode == 'off') return onlyForced;
 
     final signature = prefs.signature;
     if (signature != null) {
@@ -314,12 +319,13 @@ class SiloTrackPrefs {
     }
 
     final preferred = prefs.language;
-    if (preferred != null && preferred.trim().isEmpty) return const SiloSubtitleStart.off();
     final target = languageKey(preferred);
     if (target == null) {
-      if (mode != 'always') return const SiloSubtitleStart.noChange();
-      final best = _best(candidates, signature: signature);
-      return best == null ? const SiloSubtitleStart.noChange() : SiloSubtitleStart.select(best.id);
+      // Nobody chose anything on the server: Plezilo's own settings decide.
+      if (preferred == null && mode == 'auto') return const SiloSubtitleStart.noChange();
+      // Nothing to choose by: no full track starts, not even the file's
+      // default one.
+      return onlyForced;
     }
     if (mode == 'auto' && audioKey != null && audioKey == target) {
       if (prefs.showForced) {
@@ -331,10 +337,25 @@ class SiloTrackPrefs {
       }
       return const SiloSubtitleStart.off();
     }
+    // The fallback language (Silo Android #1624) steps in without a track in
+    // the wanted one, or with only forced ones while it has a full one. In
+    // Auto, audio already in it needs no subtitles.
+    final wanted = candidates.where((c) => languageKey(c.language) == target).toList();
+    final fallbackKey = languageKey(prefs.fallbackLanguage);
+    final hasFallback = fallbackKey != null && fallbackKey != target;
+    final audioInFallback = hasFallback && mode == 'auto' && audioKey == fallbackKey;
+    final fallback = hasFallback && !audioInFallback
+        ? candidates.where((c) => languageKey(c.language) == fallbackKey).toList()
+        : const <SiloSubtitleCandidate>[];
     final best =
-        _best(candidates.where((c) => languageKey(c.language) == target), signature: signature, language: preferred) ??
-        (prefs.showForced ? _best(candidates.where((c) => c.forced)) : null);
-    return best == null ? const SiloSubtitleStart.noChange() : SiloSubtitleStart.select(best.id);
+        (wanted.every((c) => c.forced)
+            ? _best(fallback.where((c) => !c.forced), signature: signature, language: prefs.fallbackLanguage)
+            : null) ??
+        _best(wanted, signature: signature, language: preferred) ??
+        _best(fallback, signature: signature, language: prefs.fallbackLanguage) ??
+        forcedForAudio;
+    if (best != null) return SiloSubtitleStart.select(best.id);
+    return audioInFallback ? const SiloSubtitleStart.off() : const SiloSubtitleStart.noChange();
   }
 
   /// `autoSubtitlePreferenceOrder`: a track the player renders itself, full
@@ -379,10 +400,20 @@ class SiloTrackPrefs {
 
 /// The cascaded subtitle preferences a start resolves against.
 class SiloSubtitleStartPrefs {
-  const SiloSubtitleStartPrefs({this.language, this.mode, this.showForced = false, this.signature});
+  const SiloSubtitleStartPrefs({
+    this.language,
+    this.fallbackLanguage,
+    this.mode,
+    this.showForced = false,
+    this.signature,
+  });
 
-  /// Null = no preference; empty = no subtitles.
+  /// Null was never set; empty is the viewer's own None. Neither names a
+  /// language to choose by.
   final String? language;
+
+  /// Used when a title has no full subtitles in [language].
+  final String? fallbackLanguage;
   final String? mode;
   final bool showForced;
   final Map<dynamic, dynamic>? signature;

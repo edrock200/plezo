@@ -230,6 +230,37 @@ void main() {
       expect(SiloTrackPrefs.resolveSubtitle(const [], const SiloSubtitleStartPrefs(mode: 'off')).isNoChange, isTrue);
     });
 
+    group('Silo Android #1628 and #1624', () {
+      SiloSubtitleCandidate track(int id, String language, {bool forced = false}) =>
+          SiloSubtitleCandidate(id: id, source: 'embedded', language: language, codec: 'subrip', forced: forced);
+      SiloSubtitleStart start(List<SiloSubtitleCandidate> tracks, SiloSubtitleStartPrefs prefs, String audio) =>
+          SiloTrackPrefs.resolveSubtitle(tracks, prefs, audioLanguage: audio);
+
+      test('nothing starts in a language nobody chose', () {
+        final tracks = [track(1, 'fr'), track(2, 'de', forced: true), track(3, 'ja', forced: true)];
+        expect(start(tracks, const SiloSubtitleStartPrefs(mode: 'always'), 'ja').off, isTrue);
+        expect(start(tracks, const SiloSubtitleStartPrefs(language: ''), 'ja').off, isTrue);
+        expect(start(tracks, const SiloSubtitleStartPrefs(language: '', showForced: true), 'ja').trackId, 3);
+        expect(start(tracks, const SiloSubtitleStartPrefs(mode: 'always', showForced: true), 'ja').trackId, 3);
+        // A forced track of another language translates nothing.
+        expect(start(tracks, const SiloSubtitleStartPrefs(language: 'en', showForced: true), 'ja').trackId, 3);
+        expect(start(tracks, const SiloSubtitleStartPrefs(language: 'en', showForced: true), 'ko').isNoChange, isTrue);
+      });
+
+      test('the fallback language steps in', () {
+        const auto = SiloSubtitleStartPrefs(language: 'nl', fallbackLanguage: 'en');
+        const always = SiloSubtitleStartPrefs(language: 'nl', fallbackLanguage: 'en', mode: 'always');
+        expect(start([track(1, 'fr'), track(2, 'en')], auto, 'ja').trackId, 2);
+        expect(start([track(1, 'en'), track(2, 'nl')], auto, 'ja').trackId, 2);
+        // Only forced Dutch ones: a full English track is better, a forced one is not.
+        expect(start([track(1, 'nl', forced: true), track(2, 'en')], auto, 'ja').trackId, 2);
+        expect(start([track(1, 'en', forced: true), track(2, 'nl', forced: true)], auto, 'ja').trackId, 2);
+        // Audio already in the fallback needs none, unless subtitles are always on.
+        expect(start([track(1, 'en')], auto, 'en').off, isTrue);
+        expect(start([track(1, 'en')], always, 'en').trackId, 1);
+      });
+    });
+
     group('Silo Android #1432 and #1305', () {
       SiloSubtitleCandidate track(int id, String language, {String? label, String source = 'embedded'}) =>
           SiloSubtitleCandidate(id: id, source: source, language: language, codec: 'subrip', label: label);
