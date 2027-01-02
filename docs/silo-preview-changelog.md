@@ -4,6 +4,10 @@ What changed in each preview (Android, and Windows and macOS where the release h
 
 ## Next preview
 
+## silo-preview-2.104.0
+
+Released 2027-01-02. Android and Windows.
+
 - **Passthrough formats** *(Android, Windows)*: some soundbars and receivers say they can play DTS-HD but stay silent. Under *Settings → Video Playback*, in the *Audio* part, you can now choose which formats are sent as they are: *Everything Supported* (as before), *Dolby and Standard DTS*, or *Dolby Only*. Plezilo plays the rest itself. The choice shows while *Audio Passthrough* is on.
 
 ## silo-preview-2.103.0
