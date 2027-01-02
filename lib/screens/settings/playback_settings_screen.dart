@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/audio_channel_limit.dart';
+import '../../models/audio_passthrough_formats.dart';
 import '../../models/audio_quality_preset.dart';
 import '../../models/transcode_quality_preset.dart';
 import '../../models/player_setting_scope.dart';
@@ -42,6 +43,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
         SettingsService.matchContentFrameRate,
         SettingsService.matchContentResolution,
         SettingsService.audioChannelLimit,
+        SettingsService.audioPassthrough,
         SettingsService.disableDolbyVision,
         SettingsService.defaultSubtitleLanguage,
       ],
@@ -106,6 +108,8 @@ class PlaybackSettingsScreen extends StatelessWidget {
               title: t.settings.audio,
               children: [
                 if (PlatformDetector.supportsAudioPassthrough()) _audioPassthroughTile(),
+                if (_choosesPassthroughFormats && svc.read(SettingsService.audioPassthrough))
+                  _audioPassthroughFormatsTile(),
                 _audioChannelLimitTile(exoActive: exoActive),
                 // Only a stereo fold mixes the center away; any fold can clip.
                 if (channelLimit == AudioChannelLimit.stereo) _downmixCenterBoostTile(),
@@ -553,6 +557,25 @@ class PlaybackSettingsScreen extends StatelessWidget {
         enabled: !normalizationOn,
       );
     },
+  );
+
+  /// Apple's own decoders take the sound there; no receiver is involved.
+  bool get _choosesPassthroughFormats =>
+      PlatformDetector.supportsAudioPassthrough() && !Platform.isIOS && !Platform.isMacOS;
+
+  Widget _audioPassthroughFormatsTile() => SettingSelectionTile<AudioPassthroughFormats>(
+    pref: SettingsService.audioPassthroughFormats,
+    icon: Symbols.settings_input_hdmi_rounded,
+    title: t.settings.audioPassthroughFormats,
+    subtitleBuilder: audioPassthroughFormatsLabel,
+    options: [
+      for (final formats in AudioPassthroughFormats.values)
+        DialogOption(
+          value: formats,
+          title: audioPassthroughFormatsLabel(formats),
+          subtitle: audioPassthroughFormatsDescription(formats),
+        ),
+    ],
   );
 
   Widget _audioChannelLimitTile({required bool exoActive}) => SettingSelectionTile<AudioChannelLimit>(

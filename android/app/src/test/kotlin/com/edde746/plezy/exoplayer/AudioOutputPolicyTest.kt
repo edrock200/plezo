@@ -37,6 +37,19 @@ class AudioOutputPolicyTest {
   }
 
   @Test
+  fun chosenFormatsLimitPassthrough() {
+    val blocked = { mime: String, formats: String -> shouldBlockDirectOutputForPassthrough(mime, true, formats) }
+    assertTrue(blocked("audio/vnd.dts.hd", PASSTHROUGH_NO_DTS_HD))
+    assertFalse(blocked("audio/vnd.dts", PASSTHROUGH_NO_DTS_HD))
+    assertTrue(blocked("audio/vnd.dts", PASSTHROUGH_DOLBY))
+    assertFalse(blocked(MimeTypes.AUDIO_TRUEHD, PASSTHROUGH_DOLBY))
+    assertFalse(blocked("audio/vnd.dts.hd", PASSTHROUGH_ALL))
+    assertEquals("ac3,dts", limitMpvSpdifCodecs("ac3,dts,dts-hd", PASSTHROUGH_NO_DTS_HD))
+    assertEquals("ac3", limitMpvSpdifCodecs("ac3,dts,dts-hd", PASSTHROUGH_DOLBY))
+    assertEquals("", limitMpvSpdifCodecs("", PASSTHROUGH_ALL))
+  }
+
+  @Test
   fun passthroughDisabledLeavesDecodedFormatsAvailable() {
     val decodedFormats = listOf(
       MimeTypes.AUDIO_AAC,

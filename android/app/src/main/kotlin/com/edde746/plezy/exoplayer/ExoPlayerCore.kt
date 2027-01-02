@@ -277,6 +277,7 @@ class ExoPlayerCore(private val activity: Activity) :
   // PCM mixer streams, so while enabled we block direct/bitstream output and
   // disable tunneling.
   private var audioPassthroughEnabled: Boolean = false
+  private var audioPassthroughFormats: String = PASSTHROUGH_ALL
   private var audioNormalizationEnabled: Boolean = false
 
   // Stereo downmix: runs as a ChannelMixingAudioProcessor inside the sink's
@@ -603,6 +604,7 @@ class ExoPlayerCore(private val activity: Activity) :
   fun initialize(
     tunnelingEnabled: Boolean = true,
     audioPassthroughEnabled: Boolean = false,
+    audioPassthroughFormats: String = "all",
     // Read-ahead depth, as the wire name Dart sends. Kept a String because `LoadControlPolicy`
     // is internal and this function is not; unrecognised names resolve to Auto, which is also
     // the default (#1816).
@@ -615,6 +617,7 @@ class ExoPlayerCore(private val activity: Activity) :
 
     tunnelingUserEnabled = tunnelingEnabled
     this.audioPassthroughEnabled = audioPassthroughEnabled
+    this.audioPassthroughFormats = audioPassthroughFormats
     this.dvMode = getConfiguredDvMode()
     displayHdrSupported = DoviBridge.displaySupportsHdr(activity)
     DoviBridge.logSupportSummary(activity)
@@ -2359,7 +2362,7 @@ class ExoPlayerCore(private val activity: Activity) :
     // bypass it, so encoded audio is force-decoded while downmix is on
     // (overrides the passthrough preference — Android TV defaults it on).
     if (audioDownmixEnabled && isEncodedAudioMimeType(mimeType)) return true
-    if (shouldBlockDirectOutputForPassthrough(mimeType, audioPassthroughEnabled)) return true
+    if (shouldBlockDirectOutputForPassthrough(mimeType, audioPassthroughEnabled, audioPassthroughFormats)) return true
     if (directAudioOutputBlockedAfterFailure.contains(mimeType)) {
       if (loggedDirectAudioRecoveryBlocks.add("$mimeType|$reason")) {
         emitLog(

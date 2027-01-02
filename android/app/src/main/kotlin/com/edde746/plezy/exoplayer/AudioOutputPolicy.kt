@@ -29,7 +29,29 @@ internal fun isPassthroughAudioMimeType(mimeType: String): Boolean = when (mimeT
   else -> false
 }
 
-internal fun shouldBlockDirectOutputForPassthrough(mimeType: String, audioPassthroughEnabled: Boolean): Boolean = !audioPassthroughEnabled && isPassthroughAudioMimeType(mimeType)
+internal fun shouldBlockDirectOutputForPassthrough(
+  mimeType: String,
+  audioPassthroughEnabled: Boolean,
+  formats: String = PASSTHROUGH_ALL
+): Boolean = isPassthroughAudioMimeType(mimeType) &&
+  (!audioPassthroughEnabled || !passthroughFormatsAllow(mimeType, formats))
+
+/** The viewer's "Passthrough Formats" choice, by Dart's `AudioPassthroughFormats` names. */
+internal const val PASSTHROUGH_ALL = "all"
+internal const val PASSTHROUGH_NO_DTS_HD = "noDtsHd"
+internal const val PASSTHROUGH_DOLBY = "dolby"
+
+/** Whether [formats] lets [mimeType] out as it is; some sound systems claim DTS they can't play. */
+private fun passthroughFormatsAllow(mimeType: String, formats: String): Boolean = when (formats) {
+  PASSTHROUGH_NO_DTS_HD -> mimeType != "audio/vnd.dts.hd" && mimeType != "audio/vnd.dts.uhd"
+  PASSTHROUGH_DOLBY -> !mimeType.startsWith("audio/vnd.dts")
+  else -> true
+}
+
+/** [passthroughFormatsAllow] for an mpv `audio-spdif` list. Without `dts-hd`, mpv sends the DTS core. */
+internal fun limitMpvSpdifCodecs(codecs: String, formats: String): String = codecs.split(',').filter {
+  it.isNotEmpty() && !(formats == PASSTHROUGH_NO_DTS_HD && it == "dts-hd") && !(formats == PASSTHROUGH_DOLBY && it.startsWith("dts"))
+}.joinToString(",")
 
 /**
  * The DTS-family mimes the bundled FFmpeg decoder claims (`FfmpegLibrary` maps both to `dca`).

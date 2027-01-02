@@ -1149,7 +1149,16 @@ class PlayerNative extends PlayerBase {
   /// The plugin derives the value from the current audio route instead.
   static String get _passthroughCodecs => usesAppleAudioOutput ? 'ac3,eac3' : 'ac3,eac3,dts,dts-hd,truehd';
 
+  /// The platform's list, less what the viewer's sound system cannot play
+  /// ([SettingsService.audioPassthroughFormats]). Without `dts-hd`, mpv sends
+  /// the standard DTS part of a DTS-HD track.
   Future<String> _resolvePassthroughCodecs() async {
+    final codecs = await _platformPassthroughCodecs();
+    if (usesAppleAudioOutput) return codecs;
+    return SettingsService.instanceOrNull?.read(SettingsService.audioPassthroughFormats).limit(codecs) ?? codecs;
+  }
+
+  Future<String> _platformPassthroughCodecs() async {
     if (!Platform.isAndroid && !Platform.isIOS) return _passthroughCodecs;
     try {
       return await invoke<String>('getAudioSpdifCodecs') ?? '';

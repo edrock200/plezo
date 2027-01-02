@@ -1221,6 +1221,27 @@ class Translations$settings$en {
 	/// en: 'Use Apple's native Dolby decoder for Dolby Digital Plus, including Atmos. On iOS, iPadOS and tvOS 26 or later, TrueHD Atmos and DTS:X play as spatial audio. Other DTS and TrueHD tracks play as multichannel PCM. Turn off if you have no sound.'
 	String get audioPassthroughDescriptionAppleSpatial => 'Use Apple\'s native Dolby decoder for Dolby Digital Plus, including Atmos. On iOS, iPadOS and tvOS 26 or later, TrueHD Atmos and DTS:X play as spatial audio. Other DTS and TrueHD tracks play as multichannel PCM. Turn off if you have no sound.';
 
+	/// en: 'Passthrough Formats'
+	String get audioPassthroughFormats => 'Passthrough Formats';
+
+	/// en: 'Everything Supported'
+	String get audioPassthroughFormatsAll => 'Everything Supported';
+
+	/// en: 'Every format your receiver or TV says it can play.'
+	String get audioPassthroughFormatsAllDescription => 'Every format your receiver or TV says it can play.';
+
+	/// en: 'Dolby and Standard DTS'
+	String get audioPassthroughFormatsNoDtsHd => 'Dolby and Standard DTS';
+
+	/// en: 'Choose this if DTS-HD movies are silent but other movies play.'
+	String get audioPassthroughFormatsNoDtsHdDescription => 'Choose this if DTS-HD movies are silent but other movies play.';
+
+	/// en: 'Dolby Only'
+	String get audioPassthroughFormatsDolby => 'Dolby Only';
+
+	/// en: 'Choose this if every DTS movie is silent. Plezilo decodes DTS itself.'
+	String get audioPassthroughFormatsDolbyDescription => 'Choose this if every DTS movie is silent. Plezilo decodes DTS itself.';
+
 	/// en: 'Off while loudness normalization is on'
 	String get audioPassthroughOverriddenByNormalization => 'Off while loudness normalization is on';
 
@@ -10898,6 +10919,13 @@ extension on Translations {
 			'settings.audioPassthroughDescription' => 'Send Dolby/DTS audio to your receiver or TV without re-encoding, preserving surround sound. Turn off if you have no sound.',
 			'settings.audioPassthroughDescriptionApple' => 'Use Apple\'s native Dolby decoder for Dolby Digital Plus, including Atmos. DTS and TrueHD still play as multichannel PCM. Turn off if you have no sound.',
 			'settings.audioPassthroughDescriptionAppleSpatial' => 'Use Apple\'s native Dolby decoder for Dolby Digital Plus, including Atmos. On iOS, iPadOS and tvOS 26 or later, TrueHD Atmos and DTS:X play as spatial audio. Other DTS and TrueHD tracks play as multichannel PCM. Turn off if you have no sound.',
+			'settings.audioPassthroughFormats' => 'Passthrough Formats',
+			'settings.audioPassthroughFormatsAll' => 'Everything Supported',
+			'settings.audioPassthroughFormatsAllDescription' => 'Every format your receiver or TV says it can play.',
+			'settings.audioPassthroughFormatsNoDtsHd' => 'Dolby and Standard DTS',
+			'settings.audioPassthroughFormatsNoDtsHdDescription' => 'Choose this if DTS-HD movies are silent but other movies play.',
+			'settings.audioPassthroughFormatsDolby' => 'Dolby Only',
+			'settings.audioPassthroughFormatsDolbyDescription' => 'Choose this if every DTS movie is silent. Plezilo decodes DTS itself.',
 			'settings.audioPassthroughOverriddenByNormalization' => 'Off while loudness normalization is on',
 			'settings.audioChannelLimit' => 'Audio Channels',
 			'settings.audioChannelLimitDescription' => 'Mix decoded audio down for speakers, headphones, or HDMI setups that cannot play every channel',
@@ -11002,6 +11030,8 @@ extension on Translations {
 			'settings.scopeShaderPreset' => 'Shader Preset',
 			'settings.scopeAspectRatio' => 'Aspect Ratio',
 			'settings.scopeZoom' => 'Zoom',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scopeSyncOffsets' => 'Audio & Subtitle Sync',
 			'settings.playerScopeOff' => 'Don\'t save',
 			'settings.playerScopeGlobal' => 'Everywhere',
@@ -11009,8 +11039,6 @@ extension on Translations {
 			'settings.playerScopeTitle' => 'Per show or movie',
 			'settings.exportDialogTitle' => 'Export Plezilo settings',
 			'themeEditor.builtIn' => 'Built-in',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.presets' => 'Presets',
 			'themeEditor.custom' => 'Custom',
 			'themeEditor.customEmpty' => 'Not created yet',
@@ -11516,6 +11544,8 @@ extension on Translations {
 			'mpvConfig.saveAsPreset' => 'Save as Preset...',
 			'mpvConfig.presetName' => 'Preset Name',
 			'mpvConfig.presetNameHint' => 'Enter a name for this preset',
+			_ => null,
+		} ?? switch (path) {
 			'mpvConfig.loadPreset' => 'Load',
 			'mpvConfig.deletePreset' => 'Delete',
 			'mpvConfig.presetSaved' => 'Preset saved',
@@ -11523,8 +11553,6 @@ extension on Translations {
 			'mpvConfig.presetDeleted' => 'Preset deleted',
 			'mpvConfig.confirmDeletePreset' => 'Are you sure you want to delete this preset?',
 			'mpvConfig.configPlaceholder' => 'gpu-api=vulkan\nhwdec=auto\n# comment',
-			_ => null,
-		} ?? switch (path) {
 			'mpvConfig.lineHint' => 'option=value',
 			'mpvConfig.addLine' => 'Add line',
 			'mpvConfig.removeLine' => 'Remove line',
@@ -12030,6 +12058,8 @@ extension on Translations {
 			'explore.sourceMaterial.musicRelease' => 'Music',
 			'explore.sourceMaterial.otherMedia' => 'Other',
 			'explore.creditRole.actor' => 'Actor',
+			_ => null,
+		} ?? switch (path) {
 			'explore.creditRole.director' => 'Director',
 			'explore.creditRole.writer' => 'Writer',
 			'explore.creditRole.producer' => 'Producer',
@@ -12037,8 +12067,6 @@ extension on Translations {
 			'explore.creditRole.composer' => 'Composer',
 			'explore.relation.prequel' => 'Prequel',
 			'explore.relation.sequel' => 'Sequel',
-			_ => null,
-		} ?? switch (path) {
 			'explore.relation.sideStory' => 'Side story',
 			'explore.relation.spinOff' => 'Spin-off',
 			'explore.relation.alternativeVersion' => 'Alternative version',
@@ -12544,6 +12572,8 @@ extension on Translations {
 			'downloads.retryFailed' => 'Retry failed downloads',
 			'downloads.deleteAll' => 'Delete all',
 			'downloads.selectVersion' => 'Select Version',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.allEpisodes' => 'All episodes',
 			'downloads.unwatchedOnly' => 'Unwatched only',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Next ${count} unwatched',
@@ -12551,8 +12581,6 @@ extension on Translations {
 			'downloads.includeSpecials' => 'Include Specials',
 			'downloads.howManyEpisodes' => 'How many episodes?',
 			'downloads.invalidEpisodeCount' => 'Enter a valid episode count.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.keepSynced' => 'Keep synced',
 			'downloads.downloadOnce' => 'Download once',
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Keep ${count} unwatched',
@@ -13058,6 +13086,8 @@ extension on Translations {
 			'addServer.siloServerBusy' => 'The server is there but didn\'t answer properly (it may be busy or restarting). Wait a moment and try again.',
 			'addServer.siloChooseProfile' => 'Who\'s watching?',
 			'addServer.siloChooseProfileSubtitle' => 'Pick the Silo profile to use on this device.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.siloNoProfiles' => 'This account has no Silo profiles.',
 			'addServer.siloTooManyPinAttempts' => 'Too many PIN attempts. Wait a moment and try again.',
 			'addServer.siloWrongPin' => 'Wrong PIN. Try again.',
@@ -13065,8 +13095,6 @@ extension on Translations {
 			'addServer.siloNoSignInMethod' => 'This server offers no sign-in method this app can use. Check the server\'s sign-in settings.',
 			'addServer.siloApiVersionUnsupported' => ({required Object version}) => 'This Silo server uses API version ${version}, which this app does not support yet.',
 			'addServer.siloUnreadableAnswer' => 'The server sent an answer this app could not read. Try again.',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.siloDeviceGettingCode' => 'Getting a sign-in code…',
 			'addServer.siloDeviceWaiting' => 'Waiting for approval',
 			'addServer.siloDeviceNewCode' => 'New code. Waiting for approval.',
@@ -13572,6 +13600,8 @@ extension on Translations {
 			'iptv.guideXtreamFailed' => ({required Object reason}) => 'Your Xtream login\'s guide could not be read (${reason}). Plezilo reads each channel\'s guide from the provider instead.',
 			'iptv.guideXtreamEmpty' => 'Your Xtream login\'s guide was empty. Plezilo reads each channel\'s guide from the provider instead.',
 			'iptv.guideFromProvider' => ({required Object count}) => '${count} channels read from the provider',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.refreshGuide' => 'Refresh guide',
 			'iptv.refreshGuideHint' => 'Reads only the guide again',
 			'iptv.refreshRunning' => 'A refresh is already running',

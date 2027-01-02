@@ -34,6 +34,7 @@ export 'base_shared_preferences_service.dart'
         NullableEnumPref,
         JsonPref;
 import '../models/audio_channel_limit.dart';
+import '../models/audio_passthrough_formats.dart';
 import '../models/audio_quality_preset.dart';
 import '../models/transcode_quality_preset.dart';
 import '../navigation/navigation_tabs.dart';
@@ -933,6 +934,11 @@ class SettingsService extends BaseSharedPreferencesService {
   );
   static const ambientLighting = BoolPref('ambient_lighting');
   static const audioPassthrough = _AudioPassthroughPref();
+  static const audioPassthroughFormats = EnumPref<AudioPassthroughFormats>(
+    'audio_passthrough_formats',
+    values: AudioPassthroughFormats.values,
+    defaultValue: AudioPassthroughFormats.all,
+  );
   static const audioNormalization = BoolPref('audio_normalization');
 
   /// Replaced the `audio_downmix` stereo toggle: on → [AudioChannelLimit.stereo].
@@ -1593,6 +1599,7 @@ class SettingsService extends BaseSharedPreferencesService {
     visualEffects,
     ambientLighting,
     audioPassthrough,
+    audioPassthroughFormats,
     audioNormalization,
     audioChannelLimit,
     audioDownmixNormalize,

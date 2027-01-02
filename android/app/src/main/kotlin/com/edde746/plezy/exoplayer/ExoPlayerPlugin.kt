@@ -143,6 +143,7 @@ class ExoPlayerPlugin :
   // every codec in audio-spdif with no decode fallback, so the fallback core's value is
   // derived from the audio route at the moment mpv actually starts (#1703).
   private var audioPassthroughRequested = false
+  private var audioPassthroughFormats = PASSTHROUGH_ALL
 
   // `dv-conversion-mode` is not an mpv property and never reaches
   // pendingMpvProperties: Dart routes it through setDvConversionMode (see
@@ -318,6 +319,7 @@ class ExoPlayerPlugin :
     // Seed the request here rather than waiting for Dart's separate setAudioPassthrough
     // call, so a fallback raised before that arrives still derives audio-spdif correctly.
     audioPassthroughRequested = audioPassthroughEnabled
+    audioPassthroughFormats = call.argument<String>("audioPassthroughFormats") ?: PASSTHROUGH_ALL
     // Global libass overlay render scale — set before the player/handler is built below so the
     // first frame-size apply already uses it.
     AssHandler.setRenderScale(subtitleRenderScale)
@@ -357,6 +359,7 @@ class ExoPlayerPlugin :
         val success = core.initialize(
           tunnelingEnabled = tunnelingEnabled,
           audioPassthroughEnabled = audioPassthroughEnabled,
+          audioPassthroughFormats = audioPassthroughFormats,
           bufferTier = bufferTier
         )
         if (!success) {
@@ -1254,7 +1257,7 @@ class ExoPlayerPlugin :
     audioPassthroughRequested = enabled
     val currentActivity = activity
     if (usingMpvFallback) {
-      val audioSpdif = if (enabled && currentActivity != null) supportedMpvSpdifCodecs(currentActivity) else ""
+      val audioSpdif = if (enabled && currentActivity != null) limitMpvSpdifCodecs(supportedMpvSpdifCodecs(currentActivity), audioPassthroughFormats) else ""
       handleFallbackMpvProperty("audio-spdif", audioSpdif, result, true)
       return
     }
@@ -1413,7 +1416,7 @@ class ExoPlayerPlugin :
     // startup and the moment mpv takes over (#1703).
     val audioSpdif = activity
       ?.takeIf { audioPassthroughRequested }
-      ?.let(::supportedMpvSpdifCodecs)
+      ?.let { limitMpvSpdifCodecs(supportedMpvSpdifCodecs(it), audioPassthroughFormats) }
       .orEmpty()
     pendingMpvProperties["audio-spdif"] = audioSpdif
     core.setProperty("audio-spdif", audioSpdif)
